@@ -344,7 +344,7 @@ export default function BackCameraNode({
   }, [isCameraActive]);
 
   return (
-    <div className="min-h-screen bg-[#1A1B35] text-white p-4 sm:p-6 flex flex-col justify-between">
+    <div className="min-h-screen bg-[#0F172A] text-white p-4 sm:p-6 flex flex-col justify-between">
       
       {/* Top Header Bar */}
       <div className="flex items-center justify-between gap-4 mb-4">
@@ -435,8 +435,8 @@ export default function BackCameraNode({
         {/* Join Session Prompt Card if not joined yet */}
         {!isJoined && (
           <div className="absolute inset-0 bg-[#0F1020]/85 backdrop-blur-md z-20 flex flex-col items-center justify-center p-6 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-[#EDE9FE] text-[#7F00FF] flex items-center justify-center mb-3">
-              <Smartphone className="w-6 h-6 text-[#7F00FF]" />
+            <div className="w-12 h-12 rounded-2xl bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center mb-3">
+              <Smartphone className="w-6 h-6 text-[#6D28D9]" />
             </div>
             <h2 className="text-xl font-bold text-white mb-1">
               Join Workout as Back Camera
@@ -451,12 +451,12 @@ export default function BackCameraNode({
                 placeholder="e.g. FF-8921"
                 value={sessionCodeInput}
                 onChange={(e) => setSessionCodeInput(e.target.value.toUpperCase())}
-                className="w-full px-4 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-center font-mono text-lg font-bold text-white placeholder-white/30 focus:outline-none focus:border-[#7F00FF]"
+                className="w-full px-4 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-center font-mono text-lg font-bold text-white placeholder-white/30 focus:outline-none focus:border-[#6D28D9]"
               />
               <button
                 onClick={() => handleJoinSession()}
                 disabled={isConnecting}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-[#7F00FF] hover:bg-[#6E00DE] active:scale-95 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-[#6D28D9] hover:bg-[#5B21B6] active:scale-95 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
               >
                 {isConnecting ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Connect'}
               </button>

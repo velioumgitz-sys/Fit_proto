@@ -47,34 +47,34 @@ export default function LoadingScanner({
   }, [progress]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#2F3159]/40 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-      <div className="w-full max-w-md bg-[#FFFFFF] rounded-3xl p-8 border border-[#E2D9F3] shadow-xl text-center relative overflow-hidden flex flex-col items-center">
+    <div className="fixed inset-0 z-50 bg-[#172554]/40 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+      <div className="w-full max-w-md bg-[#FFFFFF] rounded-3xl p-8 border border-[#DCE3F0] shadow-xl text-center relative overflow-hidden flex flex-col items-center">
         
         {/* Soft Organic Pulse Rings */}
         <div className="w-24 h-24 relative flex items-center justify-center mb-5">
-          <div className="absolute inset-0 rounded-full border-2 border-[#7F00FF]/30 animate-ping opacity-60" />
-          <div className="w-20 h-20 rounded-full bg-[#EDE9FE] flex items-center justify-center text-[#2F3159] shadow-sm">
-            <Compass className="w-8 h-8 text-[#2F3159] animate-spin" style={{ animationDuration: '8s' }} />
+          <div className="absolute inset-0 rounded-full border-2 border-[#6D28D9]/30 animate-ping opacity-60" />
+          <div className="w-20 h-20 rounded-full bg-[#EDE9FE] flex items-center justify-center text-[#172554] shadow-sm">
+            <Compass className="w-8 h-8 text-[#172554] animate-spin" style={{ animationDuration: '8s' }} />
           </div>
         </div>
 
-        <h3 className="text-xl font-bold text-[#2F3159] tracking-tight">
+        <h3 className="text-xl font-bold text-[#172554] tracking-tight">
           Observing Your Movement
         </h3>
-        <p className="text-xs text-[#696C92] mt-1 flex items-center gap-1.5 justify-center">
-          <Sparkles className="w-3.5 h-3.5 text-[#7F00FF]" />
+        <p className="text-xs text-[#475569] mt-1 flex items-center gap-1.5 justify-center">
+          <Sparkles className="w-3.5 h-3.5 text-[#6D28D9]" />
           <span>Understanding {exerciseName}</span>
         </p>
 
         {/* Progress Bar & Percentage */}
         <div className="w-full mt-6">
           <div className="flex items-center justify-between text-xs mb-2">
-            <span className="text-[#696C92] font-medium">ANALYZING BIOMECHANICS</span>
-            <span className="text-[#2F3159] font-bold">{progress}%</span>
+            <span className="text-[#475569] font-medium">ANALYZING BIOMECHANICS</span>
+            <span className="text-[#172554] font-bold">{progress}%</span>
           </div>
-          <div className="w-full h-2 bg-[#F3F0FF] rounded-full overflow-hidden border border-[#E2D9F3]">
+          <div className="w-full h-2 bg-[#F4F6FB] rounded-full overflow-hidden border border-[#DCE3F0]">
             <div
-              className="h-full bg-[#7F00FF] rounded-full transition-all duration-200"
+              className="h-full bg-[#6D28D9] rounded-full transition-all duration-200"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -93,17 +93,17 @@ export default function LoadingScanner({
                   isDone
                     ? 'bg-[#DCFCE7] border-[#BBF7D0] text-[#16A34A]'
                     : isCurrent
-                    ? 'bg-[#EDE9FE]/50 border-[#7F00FF] text-[#2F3159] font-semibold'
-                    : 'bg-[#FFFFFF] border-[#E2D9F3] text-[#696C92]/60'
+                    ? 'bg-[#EDE9FE]/50 border-[#6D28D9] text-[#172554] font-semibold'
+                    : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#475569]/60'
                 }`}
               >
                 {isDone ? (
                   <CheckCircle className="w-4 h-4 text-[#16A34A] shrink-0" />
                 ) : (
                   <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                    isCurrent ? 'border-[#7F00FF]' : 'border-[#E2D9F3]'
+                    isCurrent ? 'border-[#6D28D9]' : 'border-[#DCE3F0]'
                   }`}>
-                    {isCurrent && <span className="w-1.5 h-1.5 bg-[#7F00FF] rounded-full" />}
+                    {isCurrent && <span className="w-1.5 h-1.5 bg-[#6D28D9] rounded-full" />}
                   </div>
                 )}
                 <span className="truncate">{step.label}</span>

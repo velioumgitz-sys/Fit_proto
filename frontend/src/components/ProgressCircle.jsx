@@ -20,9 +20,9 @@ export default function ProgressCircle({ score = 78, size = 180, strokeWidth = 1
   let badgeBg = 'bg-[#DCFCE7] text-[#16A34A] border-[#BBF7D0]';
 
   if (score < 65) {
-    statusColor = '#D32F2F'; // Soft red
+    statusColor = '#B91C1C'; // Soft red
     badgeText = 'Needs Guidance';
-    badgeBg = 'bg-[#FFEBEE] text-[#D32F2F] border-[#FFCDD2]';
+    badgeBg = 'bg-[#FFEBEE] text-[#B91C1C] border-[#FFCDD2]';
   } else if (score < 85) {
     statusColor = '#D97706'; // Warm amber
     badgeText = 'Gentle Adjustments';
@@ -39,7 +39,7 @@ export default function ProgressCircle({ score = 78, size = 180, strokeWidth = 1
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke="#E2D9F3"
+            stroke="#DCE3F0"
             strokeWidth={strokeWidth}
             fill="transparent"
           />
@@ -61,12 +61,12 @@ export default function ProgressCircle({ score = 78, size = 180, strokeWidth = 1
         {/* Center Percentage Display */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <div className="flex items-baseline">
-            <span className="text-4xl sm:text-5xl font-black font-sans tracking-tight text-[#2F3159]">
+            <span className="text-4xl sm:text-5xl font-black font-sans tracking-tight text-[#172554]">
               {animatedScore}
             </span>
-            <span className="text-xl font-bold text-[#696C92] ml-0.5">%</span>
+            <span className="text-xl font-bold text-[#475569] ml-0.5">%</span>
           </div>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#696C92] -mt-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#475569] -mt-1">
             Movement Quality
           </span>
         </div>

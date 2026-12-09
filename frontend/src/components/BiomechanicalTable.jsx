@@ -14,8 +14,8 @@ export default function BiomechanicalTable({ comparisonRows = [] }) {
       icon: <AlertCircle className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
     },
     Incorrect: {
-      style: 'bg-[#FFEBEE] text-[#D32F2F] border-[#FFCDD2]',
-      icon: <XCircle className="w-3.5 h-3.5 text-[#D32F2F] shrink-0" />
+      style: 'bg-[#FFEBEE] text-[#B91C1C] border-[#FFCDD2]',
+      icon: <XCircle className="w-3.5 h-3.5 text-[#B91C1C] shrink-0" />
     }
   };
 
@@ -27,22 +27,22 @@ export default function BiomechanicalTable({ comparisonRows = [] }) {
   });
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3] shadow-sm">
+    <div className="w-full overflow-hidden rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0] shadow-sm">
       
       {/* Perspective Filter Tabs: Front (Primary) vs Back (Optional) */}
-      <div className="p-4 border-b border-[#E2D9F3] bg-[#FFFFFF] flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 border-b border-[#DCE3F0] bg-[#FFFFFF] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Compass className="w-4 h-4 text-[#7F00FF]" />
-          <span className="text-xs font-bold text-[#2F3159]">Observation Perspective:</span>
+          <Compass className="w-4 h-4 text-[#6D28D9]" />
+          <span className="text-xs font-bold text-[#172554]">Observation Perspective:</span>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-[#FFFFFF] p-1 rounded-full border border-[#E2D9F3]">
+        <div className="flex items-center gap-1.5 bg-[#FFFFFF] p-1 rounded-full border border-[#DCE3F0]">
           <button
             onClick={() => setActiveSideFilter('all')}
             className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
               activeSideFilter === 'all'
-                ? 'bg-[#2F3159] text-white shadow-sm'
-                : 'text-[#696C92] hover:text-[#2F3159]'
+                ? 'bg-[#172554] text-white shadow-sm'
+                : 'text-[#475569] hover:text-[#172554]'
             }`}
           >
             All Perspectives ({comparisonRows.length})
@@ -52,8 +52,8 @@ export default function BiomechanicalTable({ comparisonRows = [] }) {
             onClick={() => setActiveSideFilter('front')}
             className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1 transition-all ${
               activeSideFilter === 'front'
-                ? 'bg-[#7F00FF] text-white shadow-sm'
-                : 'text-[#696C92] hover:text-[#2F3159]'
+                ? 'bg-[#6D28D9] text-white shadow-sm'
+                : 'text-[#475569] hover:text-[#172554]'
             }`}
           >
             <span>Front View</span>
@@ -64,8 +64,8 @@ export default function BiomechanicalTable({ comparisonRows = [] }) {
             onClick={() => setActiveSideFilter('back')}
             className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1 transition-all ${
               activeSideFilter === 'back'
-                ? 'bg-[#7F00FF] text-white shadow-sm'
-                : 'text-[#696C92] hover:text-[#2F3159]'
+                ? 'bg-[#6D28D9] text-white shadow-sm'
+                : 'text-[#475569] hover:text-[#172554]'
             }`}
           >
             <span>Back View</span>
@@ -77,14 +77,14 @@ export default function BiomechanicalTable({ comparisonRows = [] }) {
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#E2D9F3] bg-[#F3F0FF] text-[11px] font-semibold uppercase tracking-wider text-[#696C92]">
+            <tr className="border-b border-[#DCE3F0] bg-[#F4F6FB] text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
               <th className="py-4 px-6">Body Region & Perspective</th>
               <th className="py-4 px-6">Movement Standard</th>
               <th className="py-4 px-6">Observed Movement</th>
               <th className="py-4 px-6 text-right">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E2D9F3] text-xs sm:text-sm">
+          <tbody className="divide-y divide-[#DCE3F0] text-xs sm:text-sm">
             {filteredRows.map((row, idx) => {
               const badge = statusBadges[row.status] || statusBadges['Correct'];
               return (
@@ -95,11 +95,11 @@ export default function BiomechanicalTable({ comparisonRows = [] }) {
                   {/* Anatomical Region & Perspective Tag */}
                   <td className="py-4 px-6">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-[#2F3159] whitespace-nowrap">
+                      <span className="font-semibold text-[#172554] whitespace-nowrap">
                         {row.bodyPart}
                       </span>
                       {row.side === 'front' ? (
-                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EDE9FE] text-[#2F3159]">
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EDE9FE] text-[#172554]">
                           Front View
                         </span>
                       ) : (
@@ -111,15 +111,15 @@ export default function BiomechanicalTable({ comparisonRows = [] }) {
                   </td>
 
                   {/* Reference Movement */}
-                  <td className="py-4 px-6 text-[#2F3159]">
+                  <td className="py-4 px-6 text-[#172554]">
                     <span className="text-[#16A34A] font-mono text-[11px] mr-1.5 font-bold">●</span>
                     {row.referenceMovement}
                   </td>
 
                   {/* User Movement */}
-                  <td className="py-4 px-6 text-[#696C92]">
+                  <td className="py-4 px-6 text-[#475569]">
                     <span className={`font-mono text-[11px] mr-1.5 font-bold ${
-                      row.status === 'Correct' ? 'text-[#16A34A]' : row.status === 'Incorrect' ? 'text-[#D32F2F]' : 'text-[#D97706]'
+                      row.status === 'Correct' ? 'text-[#16A34A]' : row.status === 'Incorrect' ? 'text-[#B91C1C]' : 'text-[#D97706]'
                     }`}>●</span>
                     {row.yourMovement}
                   </td>

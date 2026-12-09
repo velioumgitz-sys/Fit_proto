@@ -4,80 +4,165 @@
 
 @layer base {
   body {
-    background-color: #F3F0FF;
-    color: #2F3159;
+    background-color: #EEF2F9;
+    color: #172554;
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    color: #2F3159;
-    letter-spacing: -0.02em;
+    color: #172554;
+    letter-spacing: -0.025em;
   }
 }
 
-/* Calm & Peaceful Design Utilities - Lavender & Deep Slate Navy */
+/* Four-Pillar Signature Gradient & Glow Utilities
+   Ambition (#6D28D9) • Self-Belief (#B91C1C) • Hard Work (#D97706) • Discipline (#172554) */
+.pillar-stripe {
+  background: linear-gradient(90deg, #6D28D9 0%, #6D28D9 25%, #B91C1C 25%, #B91C1C 50%, #D97706 50%, #D97706 75%, #172554 75%, #172554 100%);
+}
+
+.pillar-gradient-text {
+  background: linear-gradient(110deg, #A78BFA 0%, #F59E0B 48%, #EF4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-mesh-bg {
+  background:
+    radial-gradient(ellipse 70% 55% at 15% 15%, rgba(109, 40, 217, 0.42), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 88% 20%, rgba(185, 28, 28, 0.28), transparent 60%),
+    radial-gradient(ellipse 65% 55% at 65% 90%, rgba(217, 119, 6, 0.24), transparent 60%),
+    linear-gradient(155deg, #0B1228 0%, #172554 55%, #111827 100%);
+}
+
+.hero-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Bento & Elevated Card Surfaces */
 .calm-surface {
-  background: #FFFFFF;
-  border: 1px solid #E2D9F3;
-  box-shadow: 0 4px 20px -2px rgba(47, 49, 89, 0.04), 0 2px 6px -1px rgba(47, 49, 89, 0.02);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid #DCE3F0;
+  box-shadow: 0 8px 24px -6px rgba(23, 37, 84, 0.08);
 }
 
 .calm-card {
   background: #FFFFFF;
-  border: 1px solid #E2D9F3;
-  border-radius: 1.25rem;
-  box-shadow: 0 4px 16px -2px rgba(47, 49, 89, 0.05);
-  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid #DCE3F0;
+  border-radius: 1.5rem;
+  box-shadow: 0 8px 24px -6px rgba(23, 37, 84, 0.07), 0 2px 6px -1px rgba(23, 37, 84, 0.03);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.3s ease;
 }
 
 .calm-card:hover {
+  transform: translateY(-4px);
+  border-color: #6D28D9;
+  box-shadow: 0 20px 40px -12px rgba(109, 40, 217, 0.18), 0 8px 16px -4px rgba(23, 37, 84, 0.08);
+}
+
+.bento-dark {
+  background: linear-gradient(160deg, #172554 0%, #0F172A 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1.5rem;
+  box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.45);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
+}
+
+.bento-dark:hover {
   transform: translateY(-3px);
-  border-color: #7F00FF;
-  box-shadow: 0 12px 28px -4px rgba(127, 0, 255, 0.12), 0 4px 10px -2px rgba(47, 49, 89, 0.04);
+  border-color: rgba(217, 119, 6, 0.55);
 }
 
 .calm-glass {
-  background: rgba(255, 255, 255, 0.90);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 217, 243, 0.8);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(220, 227, 240, 0.9);
 }
 
-/* Natural Subtle Waves & Organic Gradients */
+.glass-dark {
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Shimmer CTA effect */
+.btn-shimmer {
+  background: linear-gradient(110deg, #6D28D9 0%, #7C3AED 45%, #B91C1C 55%, #6D28D9 100%);
+  background-size: 220% 100%;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-shimmer:hover {
+  background-position: 100% 0;
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 14px 30px -6px rgba(109, 40, 217, 0.48);
+}
+
+/* Staggered Entrance Utilities */
+@keyframes staggerUp {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-stagger {
+  opacity: 0;
+  animation: staggerUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.stagger-1 { animation-delay: 60ms; }
+.stagger-2 { animation-delay: 120ms; }
+.stagger-3 { animation-delay: 180ms; }
+.stagger-4 { animation-delay: 240ms; }
+.stagger-5 { animation-delay: 300ms; }
+.stagger-6 { animation-delay: 360ms; }
+.stagger-7 { animation-delay: 420ms; }
+
+/* Ambient Canvas */
 .bg-calm-gradient {
-  background: radial-gradient(circle at 15% 10%, rgba(237, 233, 254, 0.65) 0%, transparent 50%),
-              radial-gradient(circle at 85% 20%, rgba(224, 231, 255, 0.55) 0%, transparent 45%),
-              radial-gradient(circle at 50% 90%, rgba(243, 240, 255, 0.45) 0%, transparent 60%),
-              #F3F0FF;
+  background: radial-gradient(circle at 10% 10%, rgba(109, 40, 217, 0.08) 0%, transparent 40%),
+              radial-gradient(circle at 90% 18%, rgba(217, 119, 6, 0.07) 0%, transparent 40%),
+              radial-gradient(circle at 75% 88%, rgba(185, 28, 28, 0.06) 0%, transparent 45%),
+              #EEF2F9;
 }
 
-.bg-organic-waves {
-  background-image: 
-    radial-gradient(circle at 8% 25%, rgba(127, 0, 255, 0.06) 0, transparent 35%),
-    radial-gradient(circle at 92% 70%, rgba(237, 233, 254, 0.25) 0, transparent 40%);
-}
-
-/* Custom Soft Scrollbar */
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #F3F0FF;
+  background: #EEF2F9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C8C4E8;
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #7F00FF;
+  background: #6D28D9;
 }
 
 /* Accessible focus ring */
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
-  outline: 2px solid #7F00FF;
+  outline: 2px solid #6D28D9;
   outline-offset: 2px;
 }
 

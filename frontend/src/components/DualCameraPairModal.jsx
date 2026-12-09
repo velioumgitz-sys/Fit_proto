@@ -43,7 +43,7 @@ export default function DualCameraPairModal({
         width: 220,
         margin: 2,
         color: {
-          dark: '#2F3159',
+          dark: '#172554',
           light: '#FFFFFF'
         }
       })
@@ -69,33 +69,33 @@ export default function DualCameraPairModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F1020]/70 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg bg-[#FFFFFF] rounded-3xl p-6 sm:p-8 shadow-2xl border border-[#E2D9F3] text-[#2F3159]">
+      <div className="relative w-full max-w-lg bg-[#FFFFFF] rounded-3xl p-6 sm:p-8 shadow-2xl border border-[#DCE3F0] text-[#172554]">
         
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-full hover:bg-[#F3F0FF] text-[#696C92] transition-colors"
+          className="absolute top-5 right-5 p-2 rounded-full hover:bg-[#F4F6FB] text-[#475569] transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
         <div className="flex items-center gap-3 mb-5">
-          <div className="w-10 h-10 rounded-2xl bg-[#EDE9FE] text-[#7F00FF] flex items-center justify-center shrink-0">
-            <Smartphone className="w-5 h-5 text-[#7F00FF]" />
+          <div className="w-10 h-10 rounded-2xl bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center shrink-0">
+            <Smartphone className="w-5 h-5 text-[#6D28D9]" />
           </div>
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7F00FF] block">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] block">
               Dual-Perspective Coaching
             </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#2F3159] tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#172554] tracking-tight">
               Pair Second Camera (Back View)
             </h2>
           </div>
         </div>
 
         {/* Instructions */}
-        <p className="text-xs text-[#696C92] mb-4 leading-relaxed">
+        <p className="text-xs text-[#475569] mb-4 leading-relaxed">
           Position your second phone behind you to monitor spine lateral tilt, scapular retraction, and lumbar alignment.
           MediaPipe runs locally on both devices — <strong>no video is ever transmitted</strong>.
         </p>
@@ -113,30 +113,30 @@ export default function DualCameraPairModal({
         <div className="bg-[#FAF9FF] p-5 rounded-2xl border border-[#EDE9FE] mb-6 flex flex-col sm:flex-row items-center gap-6 justify-center">
           
           {/* QR Code Canvas */}
-          <div className="bg-white p-2.5 rounded-2xl shadow-sm border border-[#E2D9F3] flex flex-col items-center">
+          <div className="bg-white p-2.5 rounded-2xl shadow-sm border border-[#DCE3F0] flex flex-col items-center">
             {qrDataUrl ? (
               <img src={qrDataUrl} alt="Pairing QR Code" className="w-36 h-36 rounded-xl" />
             ) : (
               <div className="w-36 h-36 flex items-center justify-center bg-gray-50 rounded-xl">
-                <RefreshCw className="w-6 h-6 text-[#7F00FF] animate-spin" />
+                <RefreshCw className="w-6 h-6 text-[#6D28D9] animate-spin" />
               </div>
             )}
-            <span className="text-[10px] font-semibold text-[#696C92] mt-1.5 flex items-center gap-1">
-              <QrCode className="w-3 h-3 text-[#7F00FF]" /> Scan with Phone #2
+            <span className="text-[10px] font-semibold text-[#475569] mt-1.5 flex items-center gap-1">
+              <QrCode className="w-3 h-3 text-[#6D28D9]" /> Scan with Phone #2
             </span>
           </div>
 
           {/* Join Code Display */}
           <div className="flex flex-col items-center sm:items-start space-y-2 text-center sm:text-left">
-            <span className="text-[11px] font-bold text-[#696C92] uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-[#475569] uppercase tracking-wider">
               Or Enter Join Code:
             </span>
-            <div className="px-5 py-2.5 rounded-2xl bg-[#FFFFFF] border-2 border-[#7F00FF] font-mono text-2xl font-black text-[#7F00FF] shadow-sm tracking-widest">
+            <div className="px-5 py-2.5 rounded-2xl bg-[#FFFFFF] border-2 border-[#6D28D9] font-mono text-2xl font-black text-[#6D28D9] shadow-sm tracking-widest">
               {activeSession}
             </div>
             <button
               onClick={handleCopyCode}
-              className="px-3.5 py-1.5 rounded-full bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#7F00FF] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#6D28D9] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-[#16A34A]" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? 'Code Copied!' : 'Copy Join Code'}</span>
@@ -150,7 +150,7 @@ export default function DualCameraPairModal({
             <div className="flex items-center gap-2 min-w-0">
               <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isWsConnected ? 'bg-[#16A34A] shadow-[0_0_8px_#16A34A]' : 'bg-[#EF4444]'}`} />
               <div className="truncate">
-                <span className="font-semibold text-[#2F3159]">
+                <span className="font-semibold text-[#172554]">
                   {isWsConnected ? 'Sync Server: Connected' : 'Sync Server: Disconnected'}
                 </span>
                 <span className="text-[10px] text-[#64748B] block truncate">
@@ -178,11 +178,11 @@ export default function DualCameraPairModal({
                   value={serverUrl}
                   onChange={(e) => setServerUrl(e.target.value)}
                   placeholder="wss://your-backend.onrender.com or ws://192.168.0.x:3001"
-                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs text-[#1E293B] font-mono focus:outline-none focus:ring-2 focus:ring-[#7F00FF]/30"
+                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs text-[#1E293B] font-mono focus:outline-none focus:ring-2 focus:ring-[#6D28D9]/30"
                 />
                 <button
                   onClick={handleSaveServerUrl}
-                  className="px-3.5 py-1.5 rounded-xl bg-[#7F00FF] hover:bg-[#6E00DE] text-white text-xs font-semibold shadow-sm transition-transform active:scale-95 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold shadow-sm transition-transform active:scale-95 cursor-pointer"
                 >
                   Save & Connect
                 </button>
@@ -220,7 +220,7 @@ export default function DualCameraPairModal({
         </div>
 
         {/* Security & HTTPS Note */}
-        <div className="mb-6 flex items-start gap-2 text-[11px] text-[#696C92] bg-[#F8FAFC] p-3 rounded-xl border border-slate-200">
+        <div className="mb-6 flex items-start gap-2 text-[11px] text-[#475569] bg-[#F8FAFC] p-3 rounded-xl border border-slate-200">
           <ShieldCheck className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
           <span>
             <strong>HTTPS Requirement:</strong> Web browsers require secure HTTPS (or localhost) to grant camera access on mobile devices across Wi-Fi.
@@ -231,7 +231,7 @@ export default function DualCameraPairModal({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <button
             onClick={onSingleCameraMode}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-full text-xs font-semibold bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] transition-all"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-full text-xs font-semibold bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] transition-all"
           >
             Continue with Single Front Camera
           </button>

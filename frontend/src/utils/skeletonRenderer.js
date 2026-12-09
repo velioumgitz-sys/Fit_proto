@@ -130,9 +130,9 @@ export function drawSkeletonOnCanvas(ctx, landmarks, options = {}) {
     showDepthHUD = false,
     isCalibrated = false,
     isMirrored = false,
-    accentColor = '#7F00FF',
+    accentColor = '#6D28D9',
     warningColor = '#D97706',
-    dangerColor = '#DC2626',
+    dangerColor = '#B91C1C',
     highlightedJoints = [],
     exerciseId = 'weighted-squats',
     depthPercentage = 0,
@@ -282,7 +282,7 @@ export function drawSkeletonOnCanvas(ctx, landmarks, options = {}) {
 
       let nodeColor;
       if (isFlagged) {
-        nodeColor = '#DC2626';
+        nodeColor = '#B91C1C';
       } else if (vis >= 0.70) {
         nodeColor = '#16A34A';
       } else {
@@ -375,7 +375,7 @@ function drawGuidanceConnectors(
 
   // 1. Animated Dashed Vector Line from User joint to Target Ghost joint
   ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = '#7F00FF'; // Vibrant Electric Purple
+  ctx.strokeStyle = '#6D28D9'; // Vibrant Electric Purple
   ctx.lineWidth = 2.5;
   ctx.shadowColor = 'rgba(127, 0, 255, 0.4)';
   ctx.shadowBlur = 6;
@@ -389,7 +389,7 @@ function drawGuidanceConnectors(
   const angle = Math.atan2(dy, dx);
   const headLen = 9;
   ctx.setLineDash([]);
-  ctx.fillStyle = '#7F00FF';
+  ctx.fillStyle = '#6D28D9';
   ctx.beginPath();
   ctx.moveTo(ghostPoint.x, ghostPoint.y);
   ctx.lineTo(
@@ -405,7 +405,7 @@ function drawGuidanceConnectors(
 
   // 3. User Position Tag: "You: 145°"
   const userTagText = currentAngle !== null ? `You: ${currentAngle}° (${depthPercentage}%)` : `You are here (${depthPercentage}%)`;
-  drawPillTag(ctx, userPoint.x - 10, userPoint.y - 18, userTagText, '#2F3159', '#F3F0FF', '#7F00FF');
+  drawPillTag(ctx, userPoint.x - 10, userPoint.y - 18, userTagText, '#172554', '#F4F6FB', '#6D28D9');
 
   // 4. Vector Midpoint Guidance: "Bend 55° lower"
   const midX = (userPoint.x + ghostPoint.x) / 2;
@@ -413,7 +413,7 @@ function drawGuidanceConnectors(
   const deltaText = needToBend !== null && needToBend > 0
     ? `⬇ Bend ${needToBend}° lower`
     : `⬇ Bend toward target`;
-  drawPillTag(ctx, midX + 16, midY, deltaText, '#7F00FF', '#FFFFFF', '#7F00FF');
+  drawPillTag(ctx, midX + 16, midY, deltaText, '#6D28D9', '#FFFFFF', '#6D28D9');
 
   // 5. Target Position Tag: "Target: 90°"
   const targetTagText = `Target: ${targetAngle}° (Bend here)`;
@@ -437,7 +437,7 @@ function drawDepthPercentageHUD(ctx, width, height, depthPct, currentAngle, targ
   ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
   ctx.shadowColor = 'rgba(47, 49, 89, 0.15)';
   ctx.shadowBlur = 12;
-  ctx.strokeStyle = '#E2D9F3';
+  ctx.strokeStyle = '#DCE3F0';
   ctx.lineWidth = 1.2;
 
   ctx.beginPath();
@@ -447,18 +447,18 @@ function drawDepthPercentageHUD(ctx, width, height, depthPct, currentAngle, targ
 
   // Header Title
   ctx.font = 'bold 9.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = '#696C92';
+  ctx.fillStyle = '#475569';
   ctx.fillText('DUAL EXOSKELETON • DEPTH GAUGE', cardX + 12, cardY + 16);
 
   // Big Percentage Display
   ctx.font = '900 22px "Plus Jakarta Sans", sans-serif';
   const isFullDepth = depthPct >= 70;
-  ctx.fillStyle = isFullDepth ? '#16A34A' : depthPct >= 35 ? '#7F00FF' : '#2F3159';
+  ctx.fillStyle = isFullDepth ? '#16A34A' : depthPct >= 35 ? '#6D28D9' : '#172554';
   ctx.fillText(`${depthPct}%`, cardX + 12, cardY + 40);
 
   // Status / Delta Text
   ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = isFullDepth ? '#16A34A' : '#2F3159';
+  ctx.fillStyle = isFullDepth ? '#16A34A' : '#172554';
   const statusMsg = isFullDepth
     ? '✓ 100% Target Depth Reached!'
     : (needToBend !== null && needToBend > 0)
@@ -468,7 +468,7 @@ function drawDepthPercentageHUD(ctx, width, height, depthPct, currentAngle, targ
 
   // Target Angle label
   ctx.font = '500 9.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = '#696C92';
+  ctx.fillStyle = '#475569';
   ctx.fillText(`Joint: ${currentAngle || 160}° | Target: ${targetAngle}°`, cardX + 68, cardY + 44);
 
   // Progress Bar Container
@@ -484,7 +484,7 @@ function drawDepthPercentageHUD(ctx, width, height, depthPct, currentAngle, targ
 
   // Progress Bar Fill
   const fillW = Math.max(4, (depthPct / 100) * barW);
-  ctx.fillStyle = isFullDepth ? '#16A34A' : '#7F00FF';
+  ctx.fillStyle = isFullDepth ? '#16A34A' : '#6D28D9';
   ctx.beginPath();
   ctx.roundRect(barX, barY, fillW, barH, 3);
   ctx.fill();
@@ -556,7 +556,7 @@ function drawGhostHeaderBadge(ctx, x, y, text) {
   const h = 18;
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-  ctx.strokeStyle = '#7F00FF';
+  ctx.strokeStyle = '#6D28D9';
   ctx.lineWidth = 1.2;
 
   ctx.beginPath();
@@ -564,7 +564,7 @@ function drawGhostHeaderBadge(ctx, x, y, text) {
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#2F3159';
+  ctx.fillStyle = '#172554';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y);

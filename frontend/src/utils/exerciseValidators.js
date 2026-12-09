@@ -709,10 +709,10 @@ export const LungeValidator = {
   name: 'Forward Lunges',
 
   thresholds: {
-    topKneeMin: 155,
+    topKneeMin: 145,
     bottomKneeTarget: 90,
-    bottomKneeMax: 112,
-    minRangeOfMotion: 40
+    bottomKneeMax: 118,
+    minRangeOfMotion: 35
   },
 
   validateStartingPosition(landmarks) {
@@ -722,7 +722,7 @@ export const LungeValidator = {
   },
 
   validateTopPosition(landmarks, telemetry) {
-    const isUpright = telemetry.primaryAngle >= this.thresholds.topKneeMin;
+    const isUpright = telemetry.primaryAngle >= this.thresholds.topKneeMin || telemetry.depthPercentage <= 15;
     return {
       isTop: isUpright,
       isAcceptable: isUpright,
@@ -731,11 +731,30 @@ export const LungeValidator = {
   },
 
   validateBottomPosition(landmarks, telemetry) {
-    const reached = telemetry.primaryAngle <= this.thresholds.bottomKneeMax;
+    const reached = telemetry.primaryAngle <= this.thresholds.bottomKneeMax || telemetry.depthPercentage >= 65;
     return {
       isBottom: reached,
-      isOptimal: telemetry.primaryAngle <= 95,
-      errors: reached ? [] : ['Lower hips until front knee reaches 90°.']
+      isOptimal: telemetry.primaryAngle <= 98,
+      errors: reached ? [] : ['Lower hips until front knee approaches 90°.']
+    };
+  },
+
+  evaluateRepForm(telemetry, faults = [], peakDepth = 92, durationSec = 2.2) {
+    let score = peakDepth <= 100 ? 96 : peakDepth <= 115 ? 86 : 74;
+    const goodPoints = ['Balanced step and smooth return to standing.'];
+    const mistakes = [...faults];
+    if (peakDepth <= 105) {
+      goodPoints.push('Strong front-knee lunge depth achieved.');
+    } else {
+      mistakes.push('Try stepping slightly deeper toward a 90° front knee bend.');
+    }
+    return {
+      score,
+      category: score >= 85 ? 'completed_clean' : 'completed_imperfect',
+      rating: score >= 90 ? 'Optimal Form' : 'Good Form',
+      mistakes,
+      goodPoints,
+      howToImprove: mistakes[0] || 'Keep your torso tall and front heel grounded.'
     };
   },
 
@@ -746,7 +765,6 @@ export const LungeValidator = {
 
     const angL = (hL && kL && aL) ? getAngle(hL, kL, aL) : 170;
     const angR = (hR && kR && aR) ? getAngle(hR, kR, aR) : 170;
-    // Front knee is the one flexing more
     const kneeAngle = Math.min(angL, angR);
     const depthPercentage = Math.max(0, Math.min(100, Math.round(((165 - kneeAngle) / (165 - 90)) * 100)));
 
@@ -757,6 +775,272 @@ export const LungeValidator = {
       primaryAngle: Math.round(kneeAngle),
       targetAngle: 90,
       jointLabel: 'Lunge Depth'
+    };
+  }
+};
+
+// ============================================================================
+// 6B. WIDE SUMO SQUATS VALIDATOR
+// ============================================================================
+export const SumoSquatValidator = {
+  ...SquatValidator,
+  id: 'sumo-squats',
+  name: 'Wide Sumo Squats'
+};
+
+// ============================================================================
+// 6C. STANDING CALF RAISES VALIDATOR
+// ============================================================================
+export const CalfRaiseValidator = {
+  id: 'calf-raises',
+  name: 'Standing Calf Raises',
+
+  thresholds: {
+    topMaxAngle: 145,
+    bottomMaxAngle: 112
+  },
+
+  validateStartingPosition(landmarks) {
+    const hL = landmarks[23], aL = landmarks[27];
+    if (!hL || !aL) return { isValid: false, reason: 'Step back so full legs and feet are visible.' };
+    return { isValid: true, reason: '✓ Standing tall! Press onto the balls of your feet.' };
+  },
+
+  validateTopPosition(landmarks, telemetry) {
+    const isLowered = telemetry.depthPercentage <= 18 || telemetry.primaryAngle >= 150;
+    return {
+      isTop: isLowered,
+      isAcceptable: isLowered,
+      errors: isLowered ? [] : ['Lower heels smoothly back to the floor.']
+    };
+  },
+
+  validateBottomPosition(landmarks, telemetry) {
+    const isRaised = telemetry.depthPercentage >= 65 || telemetry.primaryAngle <= 115;
+    return {
+      isBottom: isRaised,
+      isOptimal: telemetry.depthPercentage >= 80,
+      errors: isRaised ? [] : ['Rise higher onto the balls of your feet.']
+    };
+  },
+
+  evaluateRepForm(telemetry, faults = [], peakDepth = 90, durationSec = 2.0) {
+    let score = peakDepth <= 95 ? 95 : peakDepth <= 112 ? 86 : 75;
+    const goodPoints = ['Controlled heel raise and smooth lowering tempo.'];
+    const mistakes = [...faults];
+    if (peakDepth <= 100) {
+      goodPoints.push('Full calf peak contraction reached.');
+    } else {
+      mistakes.push('Pause briefly at the top for full heel elevation.');
+    }
+    return {
+      score,
+      category: score >= 85 ? 'completed_clean' : 'completed_imperfect',
+      rating: score >= 90 ? 'Optimal Form' : 'Good Form',
+      mistakes,
+      goodPoints,
+      howToImprove: mistakes[0] || 'Keep knees straight and ankles aligned.'
+    };
+  },
+
+  computeTelemetry(landmarks) {
+    const sL = landmarks[11], sR = landmarks[12];
+    const hL = landmarks[23], hR = landmarks[24];
+    const aL = landmarks[27], aR = landmarks[28];
+    const heelL = landmarks[29], heelR = landmarks[30];
+    const toeL = landmarks[31], toeR = landmarks[32];
+
+    const midHipY = ((hL?.y ?? 0.5) + (hR?.y ?? hL?.y ?? 0.5)) / 2;
+    const midAnkleY = ((aL?.y ?? 0.9) + (aR?.y ?? aL?.y ?? 0.9)) / 2;
+    const legLen = Math.max(0.15, midAnkleY - midHipY);
+
+    // Measure heel-above-toe lift (normalized) + ankle/hip height
+    const heelY = ((heelL?.y ?? aL?.y ?? 0.9) + (heelR?.y ?? aR?.y ?? 0.9)) / 2;
+    const toeY = ((toeL?.y ?? (aL?.y ?? 0.9) + 0.02) + (toeR?.y ?? (aR?.y ?? 0.9) + 0.02)) / 2;
+    const liftRatio = Math.max(0, (toeY - heelY) / Math.max(0.03, legLen * 0.22));
+    const depthPercentage = Math.max(0, Math.min(100, Math.round(liftRatio * 100)));
+    const primaryAngle = Math.round(170 - depthPercentage * 0.85);
+
+    return {
+      depthPercentage,
+      needToBend: Math.max(0, 100 - depthPercentage),
+      primaryAngle,
+      targetAngle: 85,
+      jointLabel: 'Heel Lift',
+      hipAlignment: (sL && hL && aL) ? Math.round(getAngle(sL, hL, aL)) : 178
+    };
+  }
+};
+
+// ============================================================================
+// 6D. STANDING KNEE RAISES VALIDATOR
+// ============================================================================
+export const KneeRaiseValidator = {
+  id: 'knee-raises',
+  name: 'Standing Knee Raises',
+
+  thresholds: {
+    topMinAngle: 145,
+    bottomMaxAngle: 118
+  },
+
+  validateStartingPosition(landmarks) {
+    const hL = landmarks[23], kL = landmarks[25];
+    if (!hL || !kL) return { isValid: false, reason: 'Stand tall with full legs visible in frame.' };
+    return { isValid: true, reason: '✓ Standing tall! Lift one knee toward hip height.' };
+  },
+
+  validateTopPosition(landmarks, telemetry) {
+    const isDown = telemetry.depthPercentage <= 18 || telemetry.primaryAngle >= 148;
+    return {
+      isTop: isDown,
+      isAcceptable: isDown,
+      errors: isDown ? [] : ['Lower your foot smoothly back to the floor.']
+    };
+  },
+
+  validateBottomPosition(landmarks, telemetry) {
+    const isRaised = telemetry.depthPercentage >= 62 || telemetry.primaryAngle <= 118;
+    return {
+      isBottom: isRaised,
+      isOptimal: telemetry.depthPercentage >= 80,
+      errors: isRaised ? [] : ['Lift your knee closer to hip level.']
+    };
+  },
+
+  evaluateRepForm(telemetry, faults = [], peakDepth = 90, durationSec = 1.6) {
+    let score = peakDepth <= 98 ? 96 : peakDepth <= 114 ? 86 : 75;
+    const goodPoints = ['Tall posture maintained without leaning back.'];
+    const mistakes = [...faults];
+    if (peakDepth <= 102) {
+      goodPoints.push('Full hip-height knee drive achieved.');
+    } else {
+      mistakes.push('Aim to bring your raised thigh parallel to the floor.');
+    }
+    return {
+      score,
+      category: score >= 85 ? 'completed_clean' : 'completed_imperfect',
+      rating: score >= 90 ? 'Optimal Form' : 'Good Form',
+      mistakes,
+      goodPoints,
+      howToImprove: mistakes[0] || 'Keep core lightly braced on every lift.'
+    };
+  },
+
+  computeTelemetry(landmarks) {
+    const hL = landmarks[23], hR = landmarks[24];
+    const kL = landmarks[25], kR = landmarks[26];
+    const aL = landmarks[27], aR = landmarks[28];
+
+    const angL = (hL && kL && aL) ? getAngle(hL, kL, aL) : 170;
+    const angR = (hR && kR && aR) ? getAngle(hR, kR, aR) : 170;
+    const minKnee = Math.min(angL, angR);
+
+    // Also measure knee rising vertically toward hip height (works great from front view)
+    const legLenL = (hL && aL) ? Math.max(0.15, aL.y - hL.y) : 0.4;
+    const legLenR = (hR && aR) ? Math.max(0.15, aR.y - hR.y) : 0.4;
+    const liftL = (hL && kL) ? Math.max(0, 1 - (kL.y - hL.y) / (legLenL * 0.52)) : 0;
+    const liftR = (hR && kR) ? Math.max(0, 1 - (kR.y - hR.y) / (legLenR * 0.52)) : 0;
+
+    const anglePct = Math.max(0, Math.min(100, Math.round(((165 - minKnee) / (165 - 88)) * 100)));
+    const liftPct = Math.max(0, Math.min(100, Math.round(Math.max(liftL, liftR) * 100)));
+    const depthPercentage = Math.max(anglePct, liftPct);
+    const primaryAngle = Math.round(170 - depthPercentage * 0.85);
+
+    return {
+      kneeAngle: Math.round(minKnee),
+      depthPercentage,
+      needToBend: Math.max(0, 100 - depthPercentage),
+      primaryAngle,
+      targetAngle: 85,
+      jointLabel: 'Knee Lift'
+    };
+  }
+};
+
+// ============================================================================
+// 6E. JUMPING JACKS VALIDATOR
+// ============================================================================
+export const JumpingJackValidator = {
+  id: 'jumping-jacks',
+  name: 'Jumping Jacks',
+
+  thresholds: {
+    topMinAngle: 145,
+    bottomMaxAngle: 118
+  },
+
+  validateStartingPosition(landmarks) {
+    const sL = landmarks[11], wL = landmarks[15];
+    if (!sL || !wL) return { isValid: false, reason: 'Step back so full body and arms are visible.' };
+    return { isValid: true, reason: '✓ Ready! Sweep arms overhead and hop feet out.' };
+  },
+
+  validateTopPosition(landmarks, telemetry) {
+    const isClosed = telemetry.depthPercentage <= 20 || telemetry.primaryAngle >= 145;
+    return {
+      isTop: isClosed,
+      isAcceptable: isClosed,
+      errors: isClosed ? [] : ['Return arms to sides and feet together.']
+    };
+  },
+
+  validateBottomPosition(landmarks, telemetry) {
+    const isOpen = telemetry.depthPercentage >= 62 || telemetry.primaryAngle <= 118;
+    return {
+      isBottom: isOpen,
+      isOptimal: telemetry.depthPercentage >= 80,
+      errors: isOpen ? [] : ['Raise hands fully overhead while jumping feet wide.']
+    };
+  },
+
+  evaluateRepForm(telemetry, faults = [], peakDepth = 90, durationSec = 1.2) {
+    let score = peakDepth <= 98 ? 96 : peakDepth <= 115 ? 87 : 76;
+    const goodPoints = ['Rhythmic arm-and-leg coordination maintained.'];
+    const mistakes = [...faults];
+    if (peakDepth <= 102) {
+      goodPoints.push('Full overhead arm extension achieved.');
+    } else {
+      mistakes.push('Sweep hands all the way overhead on each jack.');
+    }
+    return {
+      score,
+      category: score >= 85 ? 'completed_clean' : 'completed_imperfect',
+      rating: score >= 90 ? 'Optimal Form' : 'Good Form',
+      mistakes,
+      goodPoints,
+      howToImprove: mistakes[0] || 'Keep knees soft on every landing.'
+    };
+  },
+
+  computeTelemetry(landmarks) {
+    const sL = landmarks[11], sR = landmarks[12];
+    const wL = landmarks[15], wR = landmarks[16];
+    const hL = landmarks[23], hR = landmarks[24];
+    const aL = landmarks[27], aR = landmarks[28];
+
+    const midShoulderY = ((sL?.y ?? 0.3) + (sR?.y ?? sL?.y ?? 0.3)) / 2;
+    const midHipY = ((hL?.y ?? 0.55) + (hR?.y ?? hL?.y ?? 0.55)) / 2;
+    const midWristY = ((wL?.y ?? 0.55) + (wR?.y ?? wL?.y ?? 0.55)) / 2;
+    const torsoH = Math.max(0.15, midHipY - midShoulderY);
+
+    // Arm progress: wrists at hips (0%) -> wrists overhead above shoulders (100%)
+    const armProgress = Math.max(0, Math.min(1, (midHipY - midWristY) / (torsoH * 1.45)));
+
+    // Foot spread ratio relative to hip width
+    const hipW = (hL && hR) ? Math.max(0.06, Math.abs(hR.x - hL.x)) : 0.12;
+    const ankleW = (aL && aR) ? Math.abs(aR.x - aL.x) : hipW;
+    const legProgress = Math.max(0, Math.min(1, (ankleW / hipW - 1.0) / 1.4));
+
+    const depthPercentage = Math.max(0, Math.min(100, Math.round((armProgress * 0.7 + legProgress * 0.3) * 100)));
+    const primaryAngle = Math.round(170 - depthPercentage * 0.85);
+
+    return {
+      depthPercentage,
+      needToBend: Math.max(0, 100 - depthPercentage),
+      primaryAngle,
+      targetAngle: 85,
+      jointLabel: 'Arm & Leg Sync'
     };
   }
 };
@@ -927,12 +1211,20 @@ export function getExerciseValidator(exerciseId) {
   switch (exerciseId) {
     case 'pushups':
       return PushUpValidator;
+    case 'sumo-squats':
+      return SumoSquatValidator;
     case 'weighted-squats':
     case 'basic-squats':
     case 'squats':
       return SquatValidator;
     case 'lunges':
       return LungeValidator;
+    case 'calf-raises':
+      return CalfRaiseValidator;
+    case 'knee-raises':
+      return KneeRaiseValidator;
+    case 'jumping-jacks':
+      return JumpingJackValidator;
     case 'bicep-curls':
       return BicepCurlValidator;
     case 'shoulder-press':

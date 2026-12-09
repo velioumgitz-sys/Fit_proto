@@ -9,7 +9,7 @@ import { voiceCoach } from './voiceCoach.js';
 import { PurePushupEngine } from './purePushupEngine.js';
 import { PureSquatEngine } from './pureSquatEngine.js';
 
-const SQUAT_IDS = ['basic-squats', 'weighted-squats', 'squats'];
+const SQUAT_IDS = ['basic-squats', 'weighted-squats', 'sumo-squats', 'squats'];
 
 export const ExerciseStates = {
   // Canonical 7 States specified by user requirements
@@ -509,9 +509,9 @@ export class FormantiExerciseEngine {
           return;
         }
 
-        // B. Reject Arm / Wrist Twitches:
+        // B. Reject Arm / Wrist Twitches (Pushups only):
         // Small wrist movement without upper body displacement
-        if (Math.abs(telemetry.wristY - (this.baselineTop?.wristY || telemetry.wristY)) > 0.055 && deltaShoulderY < 0.018 && elbowFlexion < 12) {
+        if (this.exerciseId === 'pushups' && Math.abs(telemetry.wristY - (this.baselineTop?.wristY || telemetry.wristY)) > 0.055 && deltaShoulderY < 0.018 && elbowFlexion < 12) {
           this.rejectMovement('Wrist/arm movement only without body descent', now);
           return;
         }

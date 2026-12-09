@@ -159,7 +159,102 @@ export function generateKinematicLandmarks(exerciseId, progressNormalized, isUse
     landmarks.push({ x: 0.5, y: 0.5, z: 0, visibility: 0.95 });
   }
 
-  if (exerciseId === 'weighted-squats' || exerciseId === 'basic-squats' || exerciseId?.includes('squat')) {
+  if (exerciseId === 'sumo-squats') {
+    const headY = 0.22 + depth * 0.17;
+    const shoulderY = 0.30 + depth * 0.19;
+    const hipY = 0.52 + depth * 0.21;
+    const kneeY = 0.70 + depth * 0.04;
+    const ankleY = 0.88;
+    const kneeCave = isUserWithError ? depth * 0.06 : 0;
+
+    landmarks[0] = { x: 0.5, y: headY, z: 0, visibility: 1 };
+    landmarks[11] = { x: 0.44, y: shoulderY, z: 0, visibility: 1 };
+    landmarks[12] = { x: 0.56, y: shoulderY, z: 0, visibility: 1 };
+    landmarks[13] = { x: 0.44, y: shoulderY + 0.08, z: 0.04, visibility: 1 };
+    landmarks[14] = { x: 0.56, y: shoulderY + 0.08, z: 0.04, visibility: 1 };
+    landmarks[15] = { x: 0.48, y: shoulderY + 0.06, z: 0.08, visibility: 1 };
+    landmarks[16] = { x: 0.52, y: shoulderY + 0.06, z: 0.08, visibility: 1 };
+    landmarks[23] = { x: 0.45, y: hipY, z: 0, visibility: 1 };
+    landmarks[24] = { x: 0.55, y: hipY, z: 0, visibility: 1 };
+    landmarks[25] = { x: 0.34 + kneeCave, y: kneeY, z: 0.04, visibility: 1 };
+    landmarks[26] = { x: 0.66 - kneeCave, y: kneeY, z: 0.04, visibility: 1 };
+    landmarks[27] = { x: 0.33, y: ankleY, z: 0, visibility: 1 };
+    landmarks[28] = { x: 0.67, y: ankleY, z: 0, visibility: 1 };
+    landmarks[31] = { x: 0.30, y: ankleY + 0.03, z: 0.02, visibility: 1 };
+    landmarks[32] = { x: 0.70, y: ankleY + 0.03, z: 0.02, visibility: 1 };
+  } else if (exerciseId === 'lunges') {
+    const hipY = 0.52 + depth * 0.16;
+    const shoulderY = 0.28 + depth * 0.16;
+    const headY = 0.20 + depth * 0.16;
+    const kneeCave = isUserWithError ? depth * 0.04 : 0;
+
+    landmarks[0] = { x: 0.48, y: headY, z: 0, visibility: 1 };
+    landmarks[11] = { x: 0.42, y: shoulderY, z: 0, visibility: 1 };
+    landmarks[12] = { x: 0.54, y: shoulderY, z: 0, visibility: 1 };
+    landmarks[13] = { x: 0.39, y: shoulderY + 0.12, z: 0, visibility: 1 };
+    landmarks[14] = { x: 0.57, y: shoulderY + 0.12, z: 0, visibility: 1 };
+    landmarks[15] = { x: 0.42, y: hipY - 0.02, z: 0.04, visibility: 1 };
+    landmarks[16] = { x: 0.54, y: hipY - 0.02, z: 0.04, visibility: 1 };
+    landmarks[23] = { x: 0.44, y: hipY, z: 0, visibility: 1 };
+    landmarks[24] = { x: 0.54, y: hipY, z: 0, visibility: 1 };
+    landmarks[25] = { x: 0.38 + kneeCave, y: 0.68 + depth * 0.02, z: 0.06, visibility: 1 };
+    landmarks[26] = { x: 0.58, y: 0.71 + depth * 0.08, z: -0.04, visibility: 1 };
+    landmarks[27] = { x: 0.36, y: 0.88, z: 0.06, visibility: 1 };
+    landmarks[28] = { x: 0.64, y: 0.86, z: -0.08, visibility: 1 };
+  } else if (exerciseId === 'calf-raises') {
+    const lift = depth * 0.055;
+    landmarks[0] = { x: 0.50, y: 0.20 - lift, z: 0, visibility: 1 };
+    landmarks[11] = { x: 0.43, y: 0.29 - lift, z: 0, visibility: 1 };
+    landmarks[12] = { x: 0.57, y: 0.29 - lift, z: 0, visibility: 1 };
+    landmarks[13] = { x: 0.40, y: 0.43 - lift, z: 0, visibility: 1 };
+    landmarks[14] = { x: 0.60, y: 0.43 - lift, z: 0, visibility: 1 };
+    landmarks[15] = { x: 0.43, y: 0.54 - lift, z: 0, visibility: 1 };
+    landmarks[16] = { x: 0.57, y: 0.54 - lift, z: 0, visibility: 1 };
+    landmarks[23] = { x: 0.45, y: 0.52 - lift, z: 0, visibility: 1 };
+    landmarks[24] = { x: 0.55, y: 0.52 - lift, z: 0, visibility: 1 };
+    landmarks[25] = { x: 0.45, y: 0.70 - lift, z: 0, visibility: 1 };
+    landmarks[26] = { x: 0.55, y: 0.70 - lift, z: 0, visibility: 1 };
+    landmarks[27] = { x: 0.45, y: 0.88 - lift, z: 0, visibility: 1 };
+    landmarks[28] = { x: 0.55, y: 0.88 - lift, z: 0, visibility: 1 };
+    landmarks[29] = { x: 0.45, y: 0.89 - lift, z: -0.02, visibility: 1 };
+    landmarks[30] = { x: 0.55, y: 0.89 - lift, z: -0.02, visibility: 1 };
+    landmarks[31] = { x: 0.45, y: 0.90, z: 0.04, visibility: 1 };
+    landmarks[32] = { x: 0.55, y: 0.90, z: 0.04, visibility: 1 };
+  } else if (exerciseId === 'knee-raises') {
+    const leanBack = isUserWithError ? depth * 0.04 : 0;
+    landmarks[0] = { x: 0.50, y: 0.21 + leanBack, z: 0, visibility: 1 };
+    landmarks[11] = { x: 0.43, y: 0.30 + leanBack, z: 0, visibility: 1 };
+    landmarks[12] = { x: 0.57, y: 0.30 + leanBack, z: 0, visibility: 1 };
+    landmarks[13] = { x: 0.40, y: 0.43, z: 0, visibility: 1 };
+    landmarks[14] = { x: 0.60, y: 0.43, z: 0, visibility: 1 };
+    landmarks[15] = { x: 0.45, y: 0.50, z: 0.06, visibility: 1 };
+    landmarks[16] = { x: 0.55, y: 0.50, z: 0.06, visibility: 1 };
+    landmarks[23] = { x: 0.45, y: 0.53, z: 0, visibility: 1 };
+    landmarks[24] = { x: 0.55, y: 0.53, z: 0, visibility: 1 };
+    // Standing left leg, raising right knee to hip level
+    landmarks[25] = { x: 0.45, y: 0.71, z: 0, visibility: 1 };
+    landmarks[27] = { x: 0.45, y: 0.89, z: 0, visibility: 1 };
+    landmarks[26] = { x: 0.56, y: 0.71 - depth * 0.19, z: 0.08, visibility: 1 };
+    landmarks[28] = { x: 0.56, y: 0.89 - depth * 0.16, z: 0.04, visibility: 1 };
+  } else if (exerciseId === 'jumping-jacks') {
+    const jump = depth * 0.03;
+    const armAngle = depth; // 0 = at sides, 1 = overhead
+    const legSpread = depth * 0.11;
+
+    landmarks[0] = { x: 0.50, y: 0.22 - jump, z: 0, visibility: 1 };
+    landmarks[11] = { x: 0.43, y: 0.31 - jump, z: 0, visibility: 1 };
+    landmarks[12] = { x: 0.57, y: 0.31 - jump, z: 0, visibility: 1 };
+    landmarks[13] = { x: 0.39 - armAngle * 0.12, y: 0.44 - armAngle * 0.22 - jump, z: 0, visibility: 1 };
+    landmarks[14] = { x: 0.61 + armAngle * 0.12, y: 0.44 - armAngle * 0.22 - jump, z: 0, visibility: 1 };
+    landmarks[15] = { x: 0.38 - armAngle * 0.02, y: 0.56 - armAngle * 0.44 - jump, z: 0, visibility: 1 };
+    landmarks[16] = { x: 0.62 + armAngle * 0.02, y: 0.56 - armAngle * 0.44 - jump, z: 0, visibility: 1 };
+    landmarks[23] = { x: 0.45, y: 0.53 - jump, z: 0, visibility: 1 };
+    landmarks[24] = { x: 0.55, y: 0.53 - jump, z: 0, visibility: 1 };
+    landmarks[25] = { x: 0.44 - legSpread * 0.5, y: 0.71 - jump, z: 0, visibility: 1 };
+    landmarks[26] = { x: 0.56 + legSpread * 0.5, y: 0.71 - jump, z: 0, visibility: 1 };
+    landmarks[27] = { x: 0.44 - legSpread, y: 0.89 - jump, z: 0, visibility: 1 };
+    landmarks[28] = { x: 0.56 + legSpread, y: 0.89 - jump, z: 0, visibility: 1 };
+  } else if (exerciseId === 'weighted-squats' || exerciseId === 'basic-squats' || exerciseId?.includes('squat')) {
     // Base positions
     const headY = 0.22 + depth * 0.18;
     const shoulderY = 0.30 + depth * 0.20;

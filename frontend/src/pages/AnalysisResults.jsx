@@ -91,7 +91,7 @@ export default function AnalysisResults({
         particleCount: 50,
         spread: 60,
         origin: { y: 0.6 },
-        colors: ['#7F00FF', '#EDE9FE', '#2F3159', '#F1EBDD']
+        colors: ['#6D28D9', '#B91C1C', '#D97706', '#172554']
       });
     }
 
@@ -167,13 +167,13 @@ export default function AnalysisResults({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 print:hidden">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#7F00FF]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
               Movement Performance Review
             </span>
-            <span className="text-[#E2D9F3]">•</span>
-            <span className="text-xs text-[#696C92]">Dual-Perspective Biomechanics</span>
+            <span className="text-[#DCE3F0]">•</span>
+            <span className="text-xs text-[#475569]">Dual-Perspective Biomechanics</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#2F3159] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#172554] tracking-tight">
             Your Movement Analysis
           </h1>
         </div>
@@ -184,35 +184,35 @@ export default function AnalysisResults({
             onClick={handleToggleVoiceCoach}
             className={`px-4 py-2 rounded-full text-xs font-semibold border flex items-center gap-2 transition-all shadow-sm ${
               isSpeaking
-                ? 'bg-[#EDE9FE] text-[#2F3159] border-[#7F00FF]'
-                : 'bg-[#FFFFFF] hover:bg-[#F3F0FF] text-[#2F3159] border-[#E2D9F3]'
+                ? 'bg-[#EDE9FE] text-[#172554] border-[#6D28D9]'
+                : 'bg-[#FFFFFF] hover:bg-[#F4F6FB] text-[#172554] border-[#DCE3F0]'
             }`}
             title="Listen to gentle coaching overview"
           >
-            {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-[#7F00FF]" />}
+            {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-[#6D28D9]" />}
             <span>{isSpeaking ? 'Mute Audio Coach' : 'Audio Coach Overview'}</span>
           </button>
 
           <button
             onClick={handlePrintReport}
-            className="px-4 py-2 rounded-full text-xs font-semibold bg-[#FFFFFF] hover:bg-[#F3F0FF] text-[#2F3159] border border-[#E2D9F3] flex items-center gap-2 transition-all shadow-sm"
+            className="px-4 py-2 rounded-full text-xs font-semibold bg-[#FFFFFF] hover:bg-[#F4F6FB] text-[#172554] border border-[#DCE3F0] flex items-center gap-2 transition-all shadow-sm"
             title="Export or print movement report"
           >
-            <Printer className="w-4 h-4 text-[#696C92]" />
+            <Printer className="w-4 h-4 text-[#475569]" />
             <span className="hidden sm:inline">Export Report</span>
           </button>
 
           <button
             onClick={onUploadAnotherVideo}
-            className="px-4 py-2 rounded-full text-xs font-semibold bg-[#FFFFFF] hover:bg-[#F3F0FF] text-[#2F3159] border border-[#E2D9F3] flex items-center gap-2 transition-all shadow-sm"
+            className="px-4 py-2 rounded-full text-xs font-semibold bg-[#FFFFFF] hover:bg-[#F4F6FB] text-[#172554] border border-[#DCE3F0] flex items-center gap-2 transition-all shadow-sm"
           >
-            <UploadCloud className="w-4 h-4 text-[#7F00FF]" />
+            <UploadCloud className="w-4 h-4 text-[#6D28D9]" />
             <span>Upload Another Video</span>
           </button>
 
           <button
             onClick={onAnalyzeAnotherExercise}
-            className="px-5 py-2 rounded-full text-xs font-semibold bg-[#7F00FF] text-white hover:bg-[#6E00DE] shadow-sm flex items-center gap-2 transition-all"
+            className="px-5 py-2 rounded-full text-xs font-semibold bg-[#6D28D9] text-white hover:bg-[#5B21B6] shadow-sm flex items-center gap-2 transition-all"
           >
             <RefreshCw className="w-4 h-4" />
             <span>Try Another Movement</span>
@@ -232,14 +232,14 @@ export default function AnalysisResults({
                 <span className="text-xs font-bold uppercase tracking-wider text-[#D97706]">
                   Exercise Validation Notice
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DC2626] text-white">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#B91C1C] text-white">
                   Mismatch Detected
                 </span>
               </div>
-              <h3 className="text-base font-extrabold text-[#2F3159] mt-0.5">
+              <h3 className="text-base font-extrabold text-[#172554] mt-0.5">
                 Uploaded Video Shows {realResult.detectedExerciseName}, but {exercise.name} was Selected
               </h3>
-              <p className="text-xs text-[#696C92] mt-1 leading-relaxed max-w-2xl">
+              <p className="text-xs text-[#475569] mt-1 leading-relaxed max-w-2xl">
                 {realResult.mismatchReason} Computer-vision scoring has been withheld to prevent generating fabricated results against the wrong exercise benchmark.
               </p>
             </div>
@@ -247,13 +247,13 @@ export default function AnalysisResults({
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={onUploadAnotherVideo}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-[#FFFFFF] hover:bg-[#F3F0FF] text-[#2F3159] border border-[#FFE082] shadow-sm"
+              className="px-4 py-2 rounded-full text-xs font-semibold bg-[#FFFFFF] hover:bg-[#F4F6FB] text-[#172554] border border-[#FFE082] shadow-sm"
             >
               Upload {exercise.name} Video
             </button>
             <button
               onClick={onAnalyzeAnotherExercise}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-[#7F00FF] hover:bg-[#6E00DE] text-white shadow-sm"
+              className="px-4 py-2 rounded-full text-xs font-semibold bg-[#6D28D9] hover:bg-[#5B21B6] text-white shadow-sm"
             >
               Select Matching Exercise
             </button>
@@ -271,10 +271,10 @@ export default function AnalysisResults({
             <span className="text-xs font-bold uppercase tracking-wider text-[#D97706]">
               Tracking Quality Notice
             </span>
-            <h3 className="text-base font-extrabold text-[#2F3159] mt-0.5">
+            <h3 className="text-base font-extrabold text-[#172554] mt-0.5">
               Insufficient Data for Reliable Movement Scoring
             </h3>
-            <p className="text-xs text-[#696C92] mt-1 leading-relaxed">
+            <p className="text-xs text-[#475569] mt-1 leading-relaxed">
               {realResult?.warningMessage || 'The video has poor lighting or the body landmarks are partially hidden or outside the camera frame.'} Repetition counts and form scores are withheld rather than displaying fabricated results.
             </p>
           </div>
@@ -284,12 +284,12 @@ export default function AnalysisResults({
       {/* Perspective Configuration Banner */}
       <div className="mb-6 p-4 rounded-2xl calm-surface flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#2F3159] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#172554] flex items-center justify-center shrink-0">
             <Layers className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-xs font-bold text-[#2F3159] block">Observation Perspectives</span>
-            <span className="text-xs text-[#696C92]">
+            <span className="text-xs font-bold text-[#172554] block">Observation Perspectives</span>
+            <span className="text-xs text-[#475569]">
               Front view is primary. Back / Posterior view is optional and can be toggled on/off.
             </span>
           </div>
@@ -297,13 +297,13 @@ export default function AnalysisResults({
 
         {/* Back View Toggle Switch */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-[#696C92] font-medium">Include Back Check:</span>
+          <span className="text-xs text-[#475569] font-medium">Include Back Check:</span>
           <button
             onClick={() => setIncludeBackCheck(!includeBackCheck)}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition-all ${
               includeBackCheck
-                ? 'bg-[#EDE9FE] border-[#7F00FF] text-[#2F3159] shadow-sm'
-                : 'bg-[#F3F0FF] border-[#E2D9F3] text-[#696C92]'
+                ? 'bg-[#EDE9FE] border-[#6D28D9] text-[#172554] shadow-sm'
+                : 'bg-[#F4F6FB] border-[#DCE3F0] text-[#475569]'
             }`}
           >
             {includeBackCheck ? <ToggleRight className="w-4 h-4 text-[#16A34A]" /> : <ToggleLeft className="w-4 h-4" />}
@@ -317,7 +317,7 @@ export default function AnalysisResults({
         <div className="flex items-center gap-3">
           <button
             onClick={toggleSyncPlay}
-            className="px-5 py-2.5 rounded-full font-semibold text-xs bg-[#7F00FF] hover:bg-[#6E00DE] text-white shadow-sm flex items-center gap-2 transition-all"
+            className="px-5 py-2.5 rounded-full font-semibold text-xs bg-[#6D28D9] hover:bg-[#5B21B6] text-white shadow-sm flex items-center gap-2 transition-all"
           >
             {isSyncPlaying ? <Pause className="w-4 h-4 fill-white" /> : <Play className="w-4 h-4 fill-white" />}
             <span>{isSyncPlaying ? 'Pause Dual Sync' : 'Synchronize Both Videos'}</span>
@@ -325,20 +325,20 @@ export default function AnalysisResults({
 
           <button
             onClick={handleSyncRestart}
-            className="p-2.5 rounded-full bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] transition-colors"
+            className="p-2.5 rounded-full bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] transition-colors"
             title="Restart Both Videos from Start"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
 
-          <div className="hidden sm:flex items-center gap-1 bg-[#F3F0FF] p-1 rounded-full border border-[#E2D9F3] text-xs">
-            <span className="text-[10px] text-[#696C92] px-2 font-medium">Speed:</span>
+          <div className="hidden sm:flex items-center gap-1 bg-[#F4F6FB] p-1 rounded-full border border-[#DCE3F0] text-xs">
+            <span className="text-[10px] text-[#475569] px-2 font-medium">Speed:</span>
             {[0.5, 0.75, 1.0].map((rate) => (
               <button
                 key={rate}
                 onClick={() => handleSyncSpeed(rate)}
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                  syncSpeed === rate ? 'bg-[#7F00FF] text-white' : 'text-[#696C92] hover:text-[#2F3159]'
+                  syncSpeed === rate ? 'bg-[#6D28D9] text-white' : 'text-[#475569] hover:text-[#172554]'
                 }`}
               >
                 {rate}x
@@ -348,9 +348,9 @@ export default function AnalysisResults({
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <div className="w-2 h-2 rounded-full bg-[#7F00FF]" />
-          <span className="text-[#696C92]">Exercise:</span>
-          <span className="text-[#2F3159] font-bold">{exercise.name}</span>
+          <div className="w-2 h-2 rounded-full bg-[#6D28D9]" />
+          <span className="text-[#475569]">Exercise:</span>
+          <span className="text-[#172554] font-bold">{exercise.name}</span>
         </div>
       </div>
 
@@ -364,7 +364,7 @@ export default function AnalysisResults({
               <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
               Left Panel: Professional Reference Movement
             </span>
-            <span className="text-[11px] text-[#696C92]">Movement Benchmark</span>
+            <span className="text-[11px] text-[#475569]">Movement Benchmark</span>
           </div>
 
           <VideoPlayer
@@ -387,7 +387,7 @@ export default function AnalysisResults({
               <span className="w-2 h-2 rounded-full bg-[#D97706]" />
               Right Panel: Your Uploaded Movement
             </span>
-            <span className="text-[11px] text-[#696C92]">Observed Pose</span>
+            <span className="text-[11px] text-[#475569]">Observed Pose</span>
           </div>
 
           <VideoPlayer
@@ -411,13 +411,13 @@ export default function AnalysisResults({
         
         {/* Circular Accuracy Gauge */}
         <div className="lg:col-span-4 calm-card p-6 sm:p-8 flex flex-col items-center justify-center text-center">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#696C92] mb-4">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#475569] mb-4">
             {includeBackCheck ? 'Front & Back Combined Score' : 'Front View Score (Primary)'}
           </span>
 
           <ProgressCircle score={formScore} size={180} strokeWidth={12} />
 
-          <p className="text-xs text-[#2F3159] mt-5 max-w-xs leading-relaxed">
+          <p className="text-xs text-[#172554] mt-5 max-w-xs leading-relaxed">
             {analysisData.statusSummary}
           </p>
         </div>
@@ -426,27 +426,27 @@ export default function AnalysisResults({
         <div className="lg:col-span-8 calm-card p-6 sm:p-8 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#7F00FF]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
                 Movement Checkpoints ({includeBackCheck ? 'Front & Back' : 'Front Only'})
               </span>
-              <span className="text-xs text-[#696C92]">
+              <span className="text-xs text-[#475569]">
                 Cadence: {analysisData?.avgTempo || '2.0s'}
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3]">
+              <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0]">
                 <div className="flex items-center gap-1.5 text-[#16A34A] mb-1">
                   <CheckCircle2 className="w-4 h-4" />
                   <span className="text-[11px] font-semibold">Balanced</span>
                 </div>
-                <div className="text-3xl font-extrabold text-[#2F3159]">
+                <div className="text-3xl font-extrabold text-[#172554]">
                   {includeBackCheck ? analysisData.correctCount : 3}
                 </div>
-                <span className="text-[11px] text-[#696C92]">Optimal alignments</span>
+                <span className="text-[11px] text-[#475569]">Optimal alignments</span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3]">
+              <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0]">
                 <div className="flex items-center gap-1.5 text-[#D97706] mb-1">
                   <AlertCircle className="w-4 h-4" />
                   <span className="text-[11px] font-semibold">Adjustments</span>
@@ -454,37 +454,37 @@ export default function AnalysisResults({
                 <div className="text-3xl font-extrabold text-[#D97706]">
                   {visibleMistakes.length}
                 </div>
-                <span className="text-[11px] text-[#696C92]">Areas to refine</span>
+                <span className="text-[11px] text-[#475569]">Areas to refine</span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3]">
-                <div className="flex items-center gap-1.5 text-[#7F00FF] mb-1">
+              <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0]">
+                <div className="flex items-center gap-1.5 text-[#6D28D9] mb-1">
                   <Compass className="w-4 h-4" />
                   <span className="text-[11px] font-semibold">Perspective</span>
                 </div>
-                <div className="text-sm font-bold text-[#2F3159] mt-1">
+                <div className="text-sm font-bold text-[#172554] mt-1">
                   {includeBackCheck ? 'Front + Back' : 'Front Only'}
                 </div>
-                <span className="text-[11px] text-[#696C92]">{includeBackCheck ? 'Back Included' : 'Back Optional'}</span>
+                <span className="text-[11px] text-[#475569]">{includeBackCheck ? 'Back Included' : 'Back Optional'}</span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3]">
-                <div className="flex items-center gap-1.5 text-[#2F3159] mb-1">
+              <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0]">
+                <div className="flex items-center gap-1.5 text-[#172554] mb-1">
                   <Activity className="w-4 h-4" />
                   <span className="text-[11px] font-semibold">Repetitions</span>
                 </div>
-                <div className="text-3xl font-extrabold text-[#2F3159]">
+                <div className="text-3xl font-extrabold text-[#172554]">
                   {repCount}
                 </div>
-                <span className="text-[11px] text-[#696C92]">Observed reps</span>
+                <span className="text-[11px] text-[#475569]">Observed reps</span>
               </div>
             </div>
 
             {/* Rep-by-Rep Quality & Fatigue Degradation */}
-            <div className="mt-5 p-4 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3]">
+            <div className="mt-5 p-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0]">
               <div className="flex items-center justify-between text-xs mb-2">
-                <span className="text-[#696C92] font-medium flex items-center gap-1.5">
-                  <TrendingUp className="w-3.5 h-3.5 text-[#7F00FF]" />
+                <span className="text-[#475569] font-medium flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5 text-[#6D28D9]" />
                   <span>Repetition Consistency Over Set</span>
                 </span>
                 <span className="text-[10px] text-[#D97706] font-semibold">
@@ -497,14 +497,14 @@ export default function AnalysisResults({
                     <div key={i} className={`p-2 rounded-xl bg-white border ${
                       r.score >= 85 ? 'border-[#BBF7D0]' : r.score >= 70 ? 'border-[#FFE082]' : 'border-[#FFCDD2]'
                     }`}>
-                      <span className="text-[10px] text-[#696C92] block">REP {r.repNumber || (i + 1)}</span>
+                      <span className="text-[10px] text-[#475569] block">REP {r.repNumber || (i + 1)}</span>
                       <span className={`text-sm font-bold ${
-                        r.score >= 85 ? 'text-[#16A34A]' : r.score >= 70 ? 'text-[#D97706]' : 'text-[#D32F2F]'
+                        r.score >= 85 ? 'text-[#16A34A]' : r.score >= 70 ? 'text-[#D97706]' : 'text-[#B91C1C]'
                       }`}>{r.score}%</span>
                     </div>
                   ))
                 ) : (
-                  <div className="col-span-4 py-3 text-xs text-[#696C92]">
+                  <div className="col-span-4 py-3 text-xs text-[#475569]">
                     {isMismatch 
                       ? 'No repetitions counted due to exercise mismatch.' 
                       : isInsufficientData 
@@ -518,14 +518,14 @@ export default function AnalysisResults({
 
           <div className="mt-4 p-3.5 rounded-2xl bg-[#EDE9FE]/50 border border-[#EDE9FE] flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#7F00FF]" />
-              <span className="text-[#2F3159]">
+              <Sparkles className="w-4 h-4 text-[#6D28D9]" />
+              <span className="text-[#172554]">
                 Overall Assessment: <strong>{(isMismatch || isInsufficientData) ? 'Action Required' : analysisData.grade}</strong> ({includeBackCheck ? 'Dual Front + Back' : 'Front Focus'}).
               </span>
             </div>
             <button
               onClick={onViewProgress}
-              className="text-[#2F3159] font-semibold hover:underline"
+              className="text-[#172554] font-semibold hover:underline"
             >
               View in My Progress →
             </button>
@@ -539,16 +539,16 @@ export default function AnalysisResults({
       <div className="mb-10 flex flex-col gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#7F00FF]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
               Granular Rep Telemetry
             </span>
-            <span className="w-1.5 h-1.5 rounded-full bg-[#7F00FF]" />
-            <span className="text-xs text-[#696C92]">Score out of 100% for each repetition</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#6D28D9]" />
+            <span className="text-xs text-[#475569]">Score out of 100% for each repetition</span>
           </div>
-          <h3 className="text-xl sm:text-2xl font-bold text-[#2F3159] tracking-tight mt-0.5">
+          <h3 className="text-xl sm:text-2xl font-bold text-[#172554] tracking-tight mt-0.5">
             Individual Repetition Analysis & Quality Breakdown
           </h3>
-          <p className="text-xs text-[#696C92] mt-1">
+          <p className="text-xs text-[#475569] mt-1">
             Biomechanical breakdown of what was performed well, observed errors, and targeted coaching cues for each repetition.
           </p>
         </div>
@@ -562,10 +562,10 @@ export default function AnalysisResults({
               const scoreBadgeColor = isOptimal 
                 ? 'text-[#16A34A] bg-[#DCFCE7] border-[#BBF7D0]' 
                 : isGood 
-                ? 'text-[#7F00FF] bg-[#EDE9FE]/50 border-[#7F00FF]/40' 
+                ? 'text-[#6D28D9] bg-[#EDE9FE]/50 border-[#6D28D9]/40' 
                 : 'text-[#D97706] bg-[#FFF8E1] border-[#FFE082]';
 
-              const progressColor = isOptimal ? 'bg-[#16A34A]' : isGood ? 'bg-[#7F00FF]' : 'bg-[#D97706]';
+              const progressColor = isOptimal ? 'bg-[#16A34A]' : isGood ? 'bg-[#6D28D9]' : 'bg-[#D97706]';
               const peakAngle = rep.peakAngle || 90;
               const durationSec = rep.duration || 2.4;
               
@@ -581,24 +581,24 @@ export default function AnalysisResults({
               return (
                 <div
                   key={i}
-                  className="p-5 sm:p-6 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3] hover:border-[#7F00FF]/50 transition-all shadow-sm"
+                  className="p-5 sm:p-6 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0] hover:border-[#6D28D9]/50 transition-all shadow-sm"
                 >
                   {/* Header Row */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0F4F1]">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-2xl bg-[#F3F0FF] border border-[#E2D9F3] flex items-center justify-center font-bold text-sm text-[#2F3159]">
+                      <div className="w-10 h-10 rounded-2xl bg-[#F4F6FB] border border-[#DCE3F0] flex items-center justify-center font-bold text-sm text-[#172554]">
                         #{i + 1}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h4 className="font-extrabold text-base text-[#2F3159]">
+                          <h4 className="font-extrabold text-base text-[#172554]">
                             Repetition {i + 1}
                           </h4>
                           <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${scoreBadgeColor}`}>
                             {isOptimal ? 'Optimal Form' : isGood ? 'Good Form' : 'Needs Adjustment'}
                           </span>
                         </div>
-                        <span className="text-[11px] text-[#696C92]">
+                        <span className="text-[11px] text-[#475569]">
                           Duration: {durationSec}s • Peak Joint Depth: {peakAngle}°
                         </span>
                       </div>
@@ -607,10 +607,10 @@ export default function AnalysisResults({
                     {/* Percentage Score */}
                     <div className="flex items-center gap-3 self-end sm:self-auto">
                       <div className="text-right">
-                        <span className="text-2xl font-black text-[#2F3159]">{score}%</span>
-                        <span className="text-[10px] text-[#696C92] block">out of 100</span>
+                        <span className="text-2xl font-black text-[#172554]">{score}%</span>
+                        <span className="text-[10px] text-[#475569] block">out of 100</span>
                       </div>
-                      <div className="w-16 h-2 rounded-full bg-[#E2D9F3] overflow-hidden">
+                      <div className="w-16 h-2 rounded-full bg-[#DCE3F0] overflow-hidden">
                         <div className={`h-full ${progressColor}`} style={{ width: `${score}%` }} />
                       </div>
                     </div>
@@ -623,7 +623,7 @@ export default function AnalysisResults({
                         <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
                         <span>What You Did Good</span>
                       </div>
-                      <ul className="space-y-1.5 text-[#2F3159]">
+                      <ul className="space-y-1.5 text-[#172554]">
                         {goodPoints.map((gp, gIdx) => (
                           <li key={gIdx} className="flex items-start gap-1.5">
                             <span className="text-[#16A34A] font-bold">•</span>
@@ -638,7 +638,7 @@ export default function AnalysisResults({
                         <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0" />
                         <span>Mistakes Observed</span>
                       </div>
-                      <ul className="space-y-1.5 text-[#2F3159]">
+                      <ul className="space-y-1.5 text-[#172554]">
                         {repMistakes.length > 0 ? (
                           repMistakes.map((m, mIdx) => (
                             <li key={mIdx} className="flex items-start gap-1.5">
@@ -655,11 +655,11 @@ export default function AnalysisResults({
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-[#EDE9FE]/25 border border-[#EDE9FE]">
-                      <div className="flex items-center gap-1.5 font-bold text-[#2F3159] mb-2">
-                        <Lightbulb className="w-4 h-4 text-[#7F00FF] shrink-0" />
+                      <div className="flex items-center gap-1.5 font-bold text-[#172554] mb-2">
+                        <Lightbulb className="w-4 h-4 text-[#6D28D9] shrink-0" />
                         <span>Where You Need to Improve</span>
                       </div>
-                      <p className="text-[#2F3159] leading-relaxed">
+                      <p className="text-[#172554] leading-relaxed">
                         {improvementCue}
                       </p>
                     </div>
@@ -669,8 +669,8 @@ export default function AnalysisResults({
               );
             })
           ) : (
-            <div className="p-8 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3] text-center text-xs text-[#696C92]">
-              <p className="font-bold text-[#2F3159] text-sm mb-1">
+            <div className="p-8 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0] text-center text-xs text-[#475569]">
+              <p className="font-bold text-[#172554] text-sm mb-1">
                 {isMismatch 
                   ? 'No repetitions analyzed due to exercise mismatch.' 
                   : isInsufficientData
@@ -688,13 +688,13 @@ export default function AnalysisResults({
       {/* SECTION 3: MOVEMENT COMPARISON TABLE */}
       <div className="mb-10 flex flex-col gap-4">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#7F00FF]">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
             Detailed Observations
           </span>
-          <h3 className="text-xl sm:text-2xl font-bold text-[#2F3159] tracking-tight mt-0.5">
+          <h3 className="text-xl sm:text-2xl font-bold text-[#172554] tracking-tight mt-0.5">
             Body Alignment vs. Movement Standard
           </h3>
-          <p className="text-xs text-[#696C92] mt-1">
+          <p className="text-xs text-[#475569] mt-1">
             Comparing observed kinematics from Front and Back perspectives.
           </p>
         </div>
@@ -709,11 +709,11 @@ export default function AnalysisResults({
             <span className="text-xs font-semibold uppercase tracking-wider text-[#D97706]">
               Refinement Opportunities
             </span>
-            <h3 className="text-xl sm:text-2xl font-bold text-[#2F3159] tracking-tight mt-0.5">
+            <h3 className="text-xl sm:text-2xl font-bold text-[#172554] tracking-tight mt-0.5">
               Observations Detected ({visibleMistakes.length})
             </h3>
           </div>
-          <span className="text-xs text-[#696C92]">
+          <span className="text-xs text-[#475569]">
             {includeBackCheck ? 'Front & Back Included' : 'Front View Only (Back Optional)'}
           </span>
         </div>
@@ -728,14 +728,14 @@ export default function AnalysisResults({
       {/* SECTION 4: IMPROVEMENT RECOMMENDATIONS */}
       <div className="mb-12 p-6 sm:p-8 rounded-3xl calm-card flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#EDE9FE] text-[#2F3159] flex items-center justify-center">
-            <Lightbulb className="w-5 h-5 text-[#7F00FF]" />
+          <div className="w-10 h-10 rounded-2xl bg-[#EDE9FE] text-[#172554] flex items-center justify-center">
+            <Lightbulb className="w-5 h-5 text-[#6D28D9]" />
           </div>
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#7F00FF]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
               Mindful Practice Plan
             </span>
-            <h3 className="text-xl font-bold text-[#2F3159]">
+            <h3 className="text-xl font-bold text-[#172554]">
               Supportive Recommendations
             </h3>
           </div>
@@ -745,12 +745,12 @@ export default function AnalysisResults({
           {(analysisData?.recommendations || []).map((rec, idx) => (
             <div
               key={idx}
-              className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3] flex items-start gap-3"
+              className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0] flex items-start gap-3"
             >
-              <span className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#2F3159] flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+              <span className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#172554] flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
                 {idx + 1}
               </span>
-              <p className="text-xs sm:text-sm text-[#2F3159] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#172554] leading-relaxed">
                 {rec}
               </p>
             </div>
@@ -761,10 +761,10 @@ export default function AnalysisResults({
       {/* CLOSING CTAS & SESSION ACTIONS */}
       <div className="p-8 rounded-3xl calm-card text-center flex flex-col items-center justify-center gap-6 print:hidden">
         <div>
-          <h3 className="text-2xl font-bold text-[#2F3159]">
+          <h3 className="text-2xl font-bold text-[#172554]">
             Ready to Continue Moving?
           </h3>
-          <p className="text-sm text-[#696C92] mt-1 max-w-md">
+          <p className="text-sm text-[#475569] mt-1 max-w-md">
             Review your progress over time, practice another exercise, or take a moment to rest.
           </p>
         </div>
@@ -772,14 +772,14 @@ export default function AnalysisResults({
         <div className="flex flex-col sm:flex-row items-center gap-4">
           <button
             onClick={onViewProgress}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-xs bg-[#FFFFFF] hover:bg-[#F3F0FF] text-[#2F3159] border border-[#E2D9F3] shadow-sm flex items-center justify-center gap-2 transition-all"
+            className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-xs bg-[#FFFFFF] hover:bg-[#F4F6FB] text-[#172554] border border-[#DCE3F0] shadow-sm flex items-center justify-center gap-2 transition-all"
           >
             <span>View My Movement Dashboard</span>
           </button>
 
           <button
             onClick={onAnalyzeAnotherExercise}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-xs bg-[#7F00FF] hover:bg-[#6E00DE] text-white shadow-sm flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
+            className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-xs bg-[#6D28D9] hover:bg-[#5B21B6] text-white shadow-sm flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
           >
             <RefreshCw className="w-4 h-4" />
             <span>Try Another Movement</span>

@@ -48,6 +48,7 @@ export function classifyExerciseFromLandmarks(frames, selectedExerciseId = 'push
   const wristHeights = [];
   const shoulderHeights = [];
   const ankleSeparations = [];
+  const ankleHeights = [];
 
   for (const frame of validFrames) {
     const lm = frame.landmarks;
@@ -88,6 +89,7 @@ export function classifyExerciseFromLandmarks(frames, selectedExerciseId = 'push
       const splitY = Math.abs(aL.y - aR.y);
       const splitX = Math.abs(aL.x - aR.x);
       ankleSeparations.push({ splitX, splitY });
+      ankleHeights.push((aL.y + aR.y) / 2);
     }
   }
 
@@ -116,9 +118,22 @@ export function classifyExerciseFromLandmarks(frames, selectedExerciseId = 'push
 
   const isWristsAboveHead = minWrist < (avgShoulder - 0.08);
 
-  // Check split stance for lunges
+  // Check split stance for lunges / knee raises / jumping jacks
   const avgSplitY = ankleSeparations.length > 0
     ? ankleSeparations.reduce((acc, v) => acc + v.splitY, 0) / ankleSeparations.length
+    : 0;
+  const maxSplitY = ankleSeparations.length > 0
+    ? Math.max(...ankleSeparations.map(v => v.splitY))
+    : 0;
+  const minSpreadX = ankleSeparations.length > 0
+    ? Math.min(...ankleSeparations.map(v => v.splitX))
+    : 0;
+  const maxSpreadX = ankleSeparations.length > 0
+    ? Math.max(...ankleSeparations.map(v => v.splitX))
+    : 0;
+  const ankleSpreadROM = maxSpreadX - minSpreadX;
+  const ankleLiftROM = ankleHeights.length > 0
+    ? Math.max(...ankleHeights) - Math.min(...ankleHeights)
     : 0;
 
   // Check movement smoothness / erratic jitter
@@ -162,21 +177,39 @@ export function classifyExerciseFromLandmarks(frames, selectedExerciseId = 'push
 
   // 2. Vertical Body Orientation (Standing or Upright)
   } else {
+    // Jumping Jacks (wrists overhead + ankle horizontal spread)
+    if (isWristsAboveHead && ankleSpreadROM >= 0.06) {
+      detectedExercise = 'jumping-jacks';
+      detectedExerciseName = 'Jumping Jacks';
+      confidence = 92;
+    }
+    // Standing Calf Raises (upright, straight knees, ankle/heel vertical rise)
+    else if (kneeROM < 15 && !isWristsAboveHead && ankleLiftROM >= 0.025 && hipDisplacement < 0.08 && maxSplitY < 0.05) {
+      detectedExercise = 'calf-raises';
+      detectedExerciseName = 'Standing Calf Raises';
+      confidence = 86;
+    }
     // Check if body is stationary
-    if (kneeROM < 12 && elbowROM < 14 && hipDisplacement < 0.04) {
+    else if (kneeROM < 12 && elbowROM < 14 && hipDisplacement < 0.04 && ankleLiftROM < 0.02) {
       detectedExercise = 'standing-still';
       detectedExerciseName = 'Standing Still';
       confidence = 95;
     }
+    // Standing Knee Raises (one ankle lifts high while hips stay steady)
+    else if (maxSplitY >= 0.08 && hipDisplacement < 0.05) {
+      detectedExercise = 'knee-raises';
+      detectedExerciseName = 'Standing Knee Raises';
+      confidence = 89;
+    }
     // Squat vs Lunge (Hip vertical descent dominant in both front and side views)
     else if ((hipDisplacement >= 0.06) || (kneeROM >= 18 && hipDisplacement >= 0.04)) {
-      if (avgSplitY > 0.10) {
+      if (avgSplitY > 0.10 || selectedExerciseId === 'lunges') {
         detectedExercise = 'lunges';
         detectedExerciseName = 'Forward Lunges';
         confidence = 88;
       } else {
-        detectedExercise = 'weighted-squats';
-        detectedExerciseName = 'Squats';
+        detectedExercise = selectedExerciseId === 'sumo-squats' ? 'sumo-squats' : 'weighted-squats';
+        detectedExerciseName = selectedExerciseId === 'sumo-squats' ? 'Wide Sumo Squats' : 'Squats';
         confidence = Math.min(98, Math.round(75 + Math.max(kneeROM * 0.4, hipDisplacement * 200)));
       }
     }
@@ -244,8 +277,12 @@ export function classifyExerciseFromLandmarks(frames, selectedExerciseId = 'push
 function formatExerciseName(id) {
   if (!id) return 'the selected exercise';
   if (id === 'pushups') return 'Push-ups';
+  if (id === 'sumo-squats') return 'Wide Sumo Squats';
   if (id.includes('squat')) return 'Squats';
-  if (id === 'lunges') return 'Lunges';
+  if (id === 'lunges') return 'Forward Lunges';
+  if (id === 'calf-raises') return 'Standing Calf Raises';
+  if (id === 'knee-raises') return 'Standing Knee Raises';
+  if (id === 'jumping-jacks') return 'Jumping Jacks';
   if (id === 'bicep-curls') return 'Bicep Curls';
   if (id === 'shoulder-press') return 'Shoulder Press';
   if (id === 'planks') return 'Planks';

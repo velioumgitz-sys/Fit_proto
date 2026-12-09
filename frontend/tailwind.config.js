@@ -8,32 +8,45 @@ export default {
   theme: {
     extend: {
       colors: {
+        pillar: {
+          ambition: '#6D28D9',     // Ambition - Royal Purple
+          'ambition-hover': '#5B21B6',
+          'ambition-light': '#EDE9FE',
+          belief: '#B91C1C',       // Self-Belief - Crimson Red
+          'belief-hover': '#991B1B',
+          'belief-light': '#FEE2E2',
+          hardwork: '#D97706',     // Hard Work - Amber Gold
+          'hardwork-hover': '#B45309',
+          'hardwork-light': '#FEF3C7',
+          discipline: '#172554',   // Discipline - Midnight Navy
+          'discipline-light': '#DBEAFE',
+        },
         calm: {
-          bg: '#F3F0FF',           // Soft Lavender / Periwinkle background from user screenshot
-          ivory: '#F8F7FF',        // Slightly lighter tint
-          card: '#FFFFFF',         // Crisp White card surfaces
-          navy: '#2F3159',         // Deep Slate Navy header & primary text from user screenshot
-          purple: '#7F00FF',       // Vivid Electric Purple accent from user screenshot
-          'purple-hover': '#6E00DE',
+          bg: '#F4F6FB',           // Crisp Cool Slate Canvas
+          ivory: '#F8FAFC',        // Subtle light surface
+          card: '#FFFFFF',         // Pure White card surfaces
+          navy: '#172554',         // Discipline Deep Midnight Navy
+          purple: '#6D28D9',       // Ambition Royal Purple
+          'purple-hover': '#5B21B6',
           'purple-light': '#EDE9FE',
-          border: '#E2D9F3',       // Soft lilac border
-          'border-light': '#EDE9FE',
-          sage: '#7F00FF',         // Main accent updated to vibrant purple
-          'sage-dark': '#2F3159',  // Dark headings updated to deep slate navy
-          'sage-hover': '#6E00DE',
+          border: '#DCE3F0',       // Crisp slate-navy border
+          'border-light': '#E2E8F0',
+          sage: '#6D28D9',         // Main accent updated to Ambition Purple
+          'sage-dark': '#172554',  // Dark headings updated to Discipline Navy
+          'sage-hover': '#5B21B6',
           mint: '#EDE9FE',         // Light badge background
           'mint-light': '#F5F3FF',
-          'pale-blue': '#E0E7FF',
+          'pale-blue': '#DBEAFE',
           lavender: '#EDE9FE',
-          beige: '#F5F3FF',
-          charcoal: '#2F3159',
-          muted: '#696C92',        // Muted indigo grey
-          'muted-light': '#8E92B5',
+          beige: '#FEF3C7',
+          charcoal: '#172554',
+          muted: '#475569',        // Balanced slate grey
+          'muted-light': '#64748B',
           correct: '#16A34A',      // Accessible green
           'correct-light': '#DCFCE7',
-          warning: '#D97706',      // Warm amber
+          warning: '#D97706',      // Hard Work Amber
           'warning-light': '#FEF3C7',
-          danger: '#DC2626',       // Vibrant red
+          danger: '#B91C1C',       // Self-Belief Crimson
           'danger-light': '#FEE2E2'
         }
       },
@@ -48,26 +61,58 @@ export default {
       },
       animation: {
         'wave-slow': 'wave 12s ease-in-out infinite',
-        'float-gentle': 'floatGentle 7s ease-in-out infinite',
-        'fade-in': 'fadeIn 0.5s ease-out',
-        'slide-up': 'slideUp 0.4s ease-out'
+        'float-gentle': 'floatGentle 6s ease-in-out infinite',
+        'float-reverse': 'floatReverse 7s ease-in-out infinite',
+        'fade-in': 'fadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'slide-up': 'slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'page-enter': 'pageEnter 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'marquee': 'marquee 28s linear infinite',
+        'shimmer': 'shimmer 3s linear infinite',
+        'scanline': 'scanline 3.2s ease-in-out infinite',
+        'pulse-ring': 'pulseRing 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite'
       },
       keyframes: {
         wave: {
           '0%, 100%': { transform: 'translateY(0) scale(1)' },
-          '50%': { transform: 'translateY(-12px) scale(1.02)' }
+          '50%': { transform: 'translateY(-14px) scale(1.03)' }
         },
         floatGentle: {
           '0%, 100%': { transform: 'translateY(0px)' },
-          '50%': { transform: 'translateY(-6px)' }
+          '50%': { transform: 'translateY(-8px)' }
+        },
+        floatReverse: {
+          '0%, 100%': { transform: 'translateY(0px)' },
+          '50%': { transform: 'translateY(8px)' }
         },
         fadeIn: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' }
         },
         slideUp: {
-          '0%': { opacity: '0', transform: 'translateY(12px)' },
+          '0%': { opacity: '0', transform: 'translateY(16px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' }
+        },
+        pageEnter: {
+          '0%': { opacity: '0', transform: 'translateY(14px) scale(0.99)' },
+          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' }
+        },
+        marquee: {
+          '0%': { transform: 'translateX(0%)' },
+          '100%': { transform: 'translateX(-50%)' }
+        },
+        shimmer: {
+          '0%': { backgroundPosition: '200% 0' },
+          '100%': { backgroundPosition: '-200% 0' }
+        },
+        scanline: {
+          '0%': { transform: 'translateY(-10%)', opacity: '0' },
+          '15%': { opacity: '0.8' },
+          '85%': { opacity: '0.8' },
+          '100%': { transform: 'translateY(110%)', opacity: '0' }
+        },
+        pulseRing: {
+          '0%, 100%': { transform: 'scale(1)', opacity: '0.75' },
+          '50%': { transform: 'scale(1.12)', opacity: '0.25' }
         }
       }
     },

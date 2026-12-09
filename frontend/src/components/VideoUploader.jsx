@@ -241,16 +241,16 @@ export default function VideoUploader({
       {!uploadedVideoUrl ? (
         <>
           {/* Mode Tabs: File Upload vs Camera */}
-          <div className="flex items-center gap-2 p-1.5 rounded-full bg-[#F3F0FF] border border-[#E2D9F3] self-start">
+          <div className="flex items-center gap-2 p-1.5 rounded-full bg-[#F4F6FB] border border-[#DCE3F0] self-start">
             <button
               onClick={() => { setActiveMode('upload'); stopCamera(); }}
               className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all ${
                 activeMode === 'upload'
-                  ? 'bg-[#FFFFFF] text-[#2F3159] shadow-sm'
-                  : 'text-[#696C92] hover:text-[#2F3159]'
+                  ? 'bg-[#FFFFFF] text-[#172554] shadow-sm'
+                  : 'text-[#475569] hover:text-[#172554]'
               }`}
             >
-              <UploadCloud className="w-4 h-4 text-[#7F00FF]" />
+              <UploadCloud className="w-4 h-4 text-[#6D28D9]" />
               <span>Upload Video File</span>
             </button>
 
@@ -258,11 +258,11 @@ export default function VideoUploader({
               onClick={() => { setActiveMode('camera'); startCamera(); }}
               className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all ${
                 activeMode === 'camera'
-                  ? 'bg-[#FFFFFF] text-[#2F3159] shadow-sm'
-                  : 'text-[#696C92] hover:text-[#2F3159]'
+                  ? 'bg-[#FFFFFF] text-[#172554] shadow-sm'
+                  : 'text-[#475569] hover:text-[#172554]'
               }`}
             >
-              <Camera className="w-4 h-4 text-[#7F00FF]" />
+              <Camera className="w-4 h-4 text-[#6D28D9]" />
               <span>Record with Camera</span>
             </button>
           </div>
@@ -276,8 +276,8 @@ export default function VideoUploader({
               onClick={() => fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-3xl p-8 sm:p-12 text-center cursor-pointer transition-all flex flex-col items-center justify-center relative overflow-hidden ${
                 isDragging
-                  ? 'border-[#7F00FF] bg-[#EDE9FE]/30 scale-[1.01]'
-                  : 'border-[#E2D9F3] hover:border-[#7F00FF] bg-[#FFFFFF] hover:bg-[#FFFFFF]'
+                  ? 'border-[#6D28D9] bg-[#EDE9FE]/30 scale-[1.01]'
+                  : 'border-[#DCE3F0] hover:border-[#6D28D9] bg-[#FFFFFF] hover:bg-[#FFFFFF]'
               }`}
             >
               <input
@@ -288,26 +288,26 @@ export default function VideoUploader({
                 onChange={(e) => e.target.files && handleFile(e.target.files[0])}
               />
 
-              <div className="w-16 h-16 rounded-2xl bg-[#EDE9FE] text-[#2F3159] flex items-center justify-center mb-4 shadow-sm group-hover:scale-105 transition-transform">
-                <UploadCloud className="w-8 h-8 text-[#2F3159]" />
+              <div className="w-16 h-16 rounded-2xl bg-[#EDE9FE] text-[#172554] flex items-center justify-center mb-4 shadow-sm group-hover:scale-105 transition-transform">
+                <UploadCloud className="w-8 h-8 text-[#172554]" />
               </div>
 
-              <h3 className="text-xl font-bold text-[#2F3159] tracking-tight">
+              <h3 className="text-xl font-bold text-[#172554] tracking-tight">
                 Select Your Workout Video
               </h3>
-              <p className="text-sm text-[#696C92] mt-2 max-w-md">
-                Drag your video here, or <span className="text-[#7F00FF] font-semibold underline underline-offset-4">browse your device</span>.
+              <p className="text-sm text-[#475569] mt-2 max-w-md">
+                Drag your video here, or <span className="text-[#6D28D9] font-semibold underline underline-offset-4">browse your device</span>.
               </p>
 
-              <div className="flex items-center gap-3 mt-4 text-xs font-medium text-[#696C92]">
-                <span className="px-2.5 py-0.5 rounded-full bg-[#F3F0FF] border border-[#E2D9F3]">MP4</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#F3F0FF] border border-[#E2D9F3]">WebM</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#F3F0FF] border border-[#E2D9F3]">MOV</span>
+              <div className="flex items-center gap-3 mt-4 text-xs font-medium text-[#475569]">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F4F6FB] border border-[#DCE3F0]">MP4</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F4F6FB] border border-[#DCE3F0]">WebM</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F4F6FB] border border-[#DCE3F0]">MOV</span>
                 <span>• Max 100MB</span>
               </div>
 
               {errorMsg && (
-                <div className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFEBEE] border border-[#FFCDD2] text-[#D32F2F] text-xs font-medium">
+                <div className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFEBEE] border border-[#FFCDD2] text-[#B91C1C] text-xs font-medium">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
@@ -318,7 +318,7 @@ export default function VideoUploader({
           {/* TAB 2: Live Webcam Viewfinder & Recording */}
           {activeMode === 'camera' && (
             <div className="calm-card p-6 flex flex-col items-center">
-              <div className="relative aspect-video max-h-[420px] w-full rounded-2xl overflow-hidden bg-[#1A1B35] flex items-center justify-center border border-[#E2D9F3]">
+              <div className="relative aspect-video max-h-[420px] w-full rounded-2xl overflow-hidden bg-[#0F172A] flex items-center justify-center border border-[#DCE3F0]">
                 <video
                   ref={attachWebcamRef}
                   autoPlay
@@ -330,7 +330,7 @@ export default function VideoUploader({
 
                 {/* Countdown Overlay */}
                 {countdown !== null && (
-                  <div className="absolute inset-0 bg-[#2F3159]/50 backdrop-blur-sm flex items-center justify-center z-30">
+                  <div className="absolute inset-0 bg-[#172554]/50 backdrop-blur-sm flex items-center justify-center z-30">
                     <span className="text-7xl font-bold font-sans text-white animate-ping">
                       {countdown}
                     </span>
@@ -339,15 +339,15 @@ export default function VideoUploader({
 
                 {/* Recording HUD */}
                 {isRecording && (
-                  <div className="absolute top-4 left-4 z-20 flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFFFFF]/90 border border-[#D32F2F] text-[#D32F2F] text-xs font-semibold shadow-sm">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#D32F2F] animate-ping" />
+                  <div className="absolute top-4 left-4 z-20 flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFFFFF]/90 border border-[#B91C1C] text-[#B91C1C] text-xs font-semibold shadow-sm">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#B91C1C] animate-ping" />
                     <span>REC {Math.floor(recordSeconds / 60)}:{(recordSeconds % 60).toString().padStart(2, '0')}</span>
                   </div>
                 )}
               </div>
 
               {errorMsg && (
-                <div className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFEBEE] border border-[#FFCDD2] text-[#D32F2F] text-xs font-medium w-full max-w-md">
+                <div className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFEBEE] border border-[#FFCDD2] text-[#B91C1C] text-xs font-medium w-full max-w-md">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
@@ -358,7 +358,7 @@ export default function VideoUploader({
                 {!isRecording ? (
                   <button
                     onClick={startCountdownAndRecord}
-                    className="px-6 py-3 rounded-full font-semibold text-xs bg-[#D32F2F] hover:bg-[#C2185B] text-white flex items-center gap-2 shadow-sm transition-all"
+                    className="px-6 py-3 rounded-full font-semibold text-xs bg-[#B91C1C] hover:bg-[#C2185B] text-white flex items-center gap-2 shadow-sm transition-all"
                   >
                     <Video className="w-4 h-4" />
                     <span>Start Recording Reps</span>
@@ -366,7 +366,7 @@ export default function VideoUploader({
                 ) : (
                   <button
                     onClick={stopRecording}
-                    className="px-6 py-3 rounded-full font-semibold text-xs bg-[#2F3159] hover:bg-[#2F3159] text-white flex items-center gap-2 shadow-sm transition-all animate-pulse"
+                    className="px-6 py-3 rounded-full font-semibold text-xs bg-[#172554] hover:bg-[#172554] text-white flex items-center gap-2 shadow-sm transition-all animate-pulse"
                   >
                     <StopCircle className="w-4 h-4 fill-white" />
                     <span>Finish & Ingest Clip</span>
@@ -380,10 +380,10 @@ export default function VideoUploader({
           <div className="calm-card p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#7F00FF]" />
-                <h4 className="text-sm font-bold text-[#2F3159]">Don't have a video handy? Try an Instant Demo Clip</h4>
+                <Sparkles className="w-4 h-4 text-[#6D28D9]" />
+                <h4 className="text-sm font-bold text-[#172554]">Don't have a video handy? Try an Instant Demo Clip</h4>
               </div>
-              <span className="text-[11px] font-medium text-[#696C92]">1-Click Test</span>
+              <span className="text-[11px] font-medium text-[#475569]">1-Click Test</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -392,14 +392,14 @@ export default function VideoUploader({
                   key={preset.id}
                   disabled={isGeneratingPreset}
                   onClick={() => handleSelectPreset(preset)}
-                  className="flex items-start gap-3 p-3.5 rounded-2xl bg-[#FFFFFF] hover:bg-[#F3F0FF] border border-[#E2D9F3] hover:border-[#7F00FF] text-left transition-all duration-300 group"
+                  className="flex items-start gap-3 p-3.5 rounded-2xl bg-[#FFFFFF] hover:bg-[#F4F6FB] border border-[#DCE3F0] hover:border-[#6D28D9] text-left transition-all duration-300 group"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-[#EDE9FE] flex items-center justify-center shrink-0 text-[#2F3159] group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-xl bg-[#EDE9FE] flex items-center justify-center shrink-0 text-[#172554] group-hover:scale-105 transition-transform">
                     <PlayCircle className="w-5 h-5" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold text-[#2F3159] truncate group-hover:text-[#7F00FF]">
+                      <span className="text-xs font-bold text-[#172554] truncate group-hover:text-[#6D28D9]">
                         {preset.title}
                       </span>
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
@@ -410,7 +410,7 @@ export default function VideoUploader({
                         {preset.formScore}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#696C92] mt-0.5 line-clamp-1">
+                    <p className="text-[11px] text-[#475569] mt-0.5 line-clamp-1">
                       {preset.description}
                     </p>
                   </div>
@@ -422,7 +422,7 @@ export default function VideoUploader({
       ) : (
         /* Video Preview Screen when video is loaded */
         <div className="calm-card p-6 flex flex-col gap-4">
-          <div className="flex items-center justify-between border-b border-[#E2D9F3] pb-3">
+          <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#16A34A]">
               <CheckCircle2 className="w-4 h-4" />
               <span>Video Ready for Movement Analysis</span>
@@ -430,7 +430,7 @@ export default function VideoUploader({
 
             <button
               onClick={onClearVideo}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[#D32F2F] hover:bg-[#FFEBEE] transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[#B91C1C] hover:bg-[#FFEBEE] transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Remove & Re-upload</span>
@@ -438,7 +438,7 @@ export default function VideoUploader({
           </div>
 
           {/* Interactive Preview Video Player */}
-          <div className="relative aspect-video max-h-[380px] w-full rounded-2xl overflow-hidden bg-[#F3F0FF] flex items-center justify-center">
+          <div className="relative aspect-video max-h-[380px] w-full rounded-2xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center">
             <video
               ref={previewVideoRef}
               src={uploadedVideoUrl.url}
@@ -451,7 +451,7 @@ export default function VideoUploader({
 
             <button
               onClick={togglePreviewPlay}
-              className="absolute z-10 w-14 h-14 rounded-full bg-[#7F00FF] hover:bg-[#6E00DE] text-white flex items-center justify-center shadow-lg hover:scale-105 transition-all"
+              className="absolute z-10 w-14 h-14 rounded-full bg-[#6D28D9] hover:bg-[#5B21B6] text-white flex items-center justify-center shadow-lg hover:scale-105 transition-all"
             >
               {isPlayingPreview ? (
                 <Pause className="w-6 h-6 fill-white" />
@@ -462,10 +462,10 @@ export default function VideoUploader({
           </div>
 
           {/* Video Metadata specs */}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#696C92] pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#475569] pt-1">
             <div className="flex items-center gap-2">
-              <FileVideo className="w-4 h-4 text-[#7F00FF]" />
-              <span className="text-[#2F3159] font-semibold">{uploadedVideoUrl.fileName}</span>
+              <FileVideo className="w-4 h-4 text-[#6D28D9]" />
+              <span className="text-[#172554] font-semibold">{uploadedVideoUrl.fileName}</span>
               <span>({uploadedVideoUrl.fileSize})</span>
             </div>
             <div className="flex items-center gap-2">

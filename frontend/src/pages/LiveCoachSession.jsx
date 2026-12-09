@@ -126,12 +126,13 @@ export default function LiveCoachSession({
 
   // Dual Exoskeleton & Live Depth Progress State
   const [depthPercentage, setDepthPercentage] = useState(0);
-  const isSquatExercise = ['basic-squats', 'weighted-squats', 'squats'].includes(exercise.id);
+  const isSquatExercise = ['basic-squats', 'weighted-squats', 'sumo-squats', 'squats'].includes(exercise.id);
+  const isStandingExercise = isSquatExercise || ['lunges', 'calf-raises', 'knee-raises', 'jumping-jacks'].includes(exercise.id);
   const [depthTelemetry, setDepthTelemetry] = useState({
     currentAngle: isSquatExercise ? 0 : 160,
     targetAngle: isSquatExercise ? 100 : 90,
     needToBend: isSquatExercise ? 100 : 70,
-    jointLabel: isSquatExercise ? 'Hip Depth' : 'Elbow',
+    jointLabel: isSquatExercise ? 'Hip Depth' : (exercise.id === 'pushups' ? 'Elbow' : 'Range'),
     hipAlignment: 170,
     primaryAngle: isSquatExercise ? 0 : 160
   });
@@ -218,7 +219,7 @@ export default function LiveCoachSession({
       QRCode.toDataURL(joinUrlInline, {
         width: 200,
         margin: 2,
-        color: { dark: '#2F3159', light: '#FFFFFF' }
+        color: { dark: '#172554', light: '#FFFFFF' }
       })
         .then(url => setInlineQrUrl(url))
         .catch(() => {});
@@ -1186,7 +1187,7 @@ export default function LiveCoachSession({
         return { label: 'WAITING FOR START', color: 'bg-[#FFF8E1] text-[#D97706] border-[#FFE082]' };
       case 'TOP_POSITION':
       case ExerciseStates.READY:
-        return { label: 'TOP POSITION (LOCKOUT)', color: 'bg-[#EDE9FE] text-[#7F00FF] border-[#E2D9F3]' };
+        return { label: 'TOP POSITION (LOCKOUT)', color: 'bg-[#EDE9FE] text-[#6D28D9] border-[#DCE3F0]' };
       case 'LOWERING':
       case ExerciseStates.GOING_DOWN:
         return { label: 'LOWERING (CONTROL)', color: 'bg-[#FFF8E1] text-[#D97706] border-[#FFE082]' };
@@ -1194,17 +1195,17 @@ export default function LiveCoachSession({
         return { label: 'BOTTOM POSITION (DEPTH)', color: 'bg-[#DCFCE7] text-[#16A34A] border-[#BBF7D0]' };
       case 'RISING':
       case ExerciseStates.GOING_UP:
-        return { label: 'RISING (DRIVE UP)', color: 'bg-[#EDE9FE] text-[#7F00FF] border-[#E2D9F3]' };
+        return { label: 'RISING (DRIVE UP)', color: 'bg-[#EDE9FE] text-[#6D28D9] border-[#DCE3F0]' };
       case 'REPETITION_COMPLETED':
       case ExerciseStates.REP_COMPLETED:
         return { label: '✓ REPETITION COMPLETED', color: 'bg-[#DCFCE7] text-[#16A34A] border-[#BBF7D0]' };
       case 'INVALID_MOVEMENT':
       case ExerciseStates.INVALID_POSITION:
-        return { label: '⚠ INVALID MOVEMENT', color: 'bg-[#FEE2E2] text-[#DC2626] border-[#FECACA]' };
+        return { label: '⚠ INVALID MOVEMENT', color: 'bg-[#FEE2E2] text-[#B91C1C] border-[#FECACA]' };
       case ExerciseStates.TRACKING_LOST:
-        return { label: 'TRACKING PAUSED', color: 'bg-[#F3F4F6] text-[#696C92] border-[#E5E7EB]' };
+        return { label: 'TRACKING PAUSED', color: 'bg-[#F3F4F6] text-[#475569] border-[#E5E7EB]' };
       default:
-        return { label: (engineState || '').replace(/_/g, ' '), color: 'bg-[#F3F0FF] text-[#2F3159] border-[#E2D9F3]' };
+        return { label: (engineState || '').replace(/_/g, ' '), color: 'bg-[#F4F6FB] text-[#172554] border-[#DCE3F0]' };
     }
   };
 
@@ -1220,21 +1221,21 @@ export default function LiveCoachSession({
         <div className="flex items-center gap-3">
           <button
             onClick={() => { stopCamera(); onBack(); }}
-            className="p-2.5 rounded-full bg-[#FFFFFF] hover:bg-[#F3F0FF] border border-[#E2D9F3] text-[#2F3159] transition-colors shadow-sm"
+            className="p-2.5 rounded-full bg-[#FFFFFF] hover:bg-[#F4F6FB] border border-[#DCE3F0] text-[#172554] transition-colors shadow-sm"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#7F00FF]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
                 Live Movement Coach
               </span>
               <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
-              <span className="text-[11px] font-medium text-[#696C92]">
+              <span className="text-[11px] font-medium text-[#475569]">
                 {isDemoStream ? '• Practice Simulation Mode' : '• Live Vision Tracking'}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#2F3159] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172554] tracking-tight">
               {exercise.name} Practice
             </h1>
           </div>
@@ -1243,7 +1244,7 @@ export default function LiveCoachSession({
         {/* Right Controls: Timer, Big Screen Toggle, Debug HUD Toggle, Voice Toggle, Finish Button */}
         <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
           {/* Duration Counter */}
-          <div className="px-4 py-2 rounded-full bg-[#FFFFFF] border border-[#E2D9F3] text-xs font-mono font-bold text-[#2F3159] shadow-sm">
+          <div className="px-4 py-2 rounded-full bg-[#FFFFFF] border border-[#DCE3F0] text-xs font-mono font-bold text-[#172554] shadow-sm">
             {formatTimer(durationSec)}
           </div>
 
@@ -1252,12 +1253,12 @@ export default function LiveCoachSession({
             onClick={() => setShowDebugHUD(!showDebugHUD)}
             className={`px-3.5 py-2 rounded-full border text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 ${
               showDebugHUD
-                ? 'bg-[#1A1B35] border-[#1A1B35] text-[#BBF7D0] shadow-md ring-1 ring-[#16A34A]'
-                : 'bg-[#FFFFFF] border-[#E2D9F3] text-[#2F3159] hover:bg-[#F3F0FF]'
+                ? 'bg-[#0F172A] border-[#0F172A] text-[#BBF7D0] shadow-md ring-1 ring-[#16A34A]'
+                : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#172554] hover:bg-[#F4F6FB]'
             }`}
             title="Toggle Live Pose Data Monitor with Joint Measurements & Telemetry Export"
           >
-            <Activity className={`w-3.5 h-3.5 ${showDebugHUD ? 'text-[#16A34A]' : 'text-[#7F00FF]'}`} />
+            <Activity className={`w-3.5 h-3.5 ${showDebugHUD ? 'text-[#16A34A]' : 'text-[#6D28D9]'}`} />
             <span>{showDebugHUD ? 'LIVE DEBUG MODE: ON' : 'LIVE ANALYSIS DEBUG MODE'}</span>
           </button>
 
@@ -1266,22 +1267,22 @@ export default function LiveCoachSession({
             onClick={() => setIsBigScreen(!isBigScreen)}
             className={`px-4 py-2 rounded-full border text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 ${
               isBigScreen
-                ? 'bg-[#7F00FF] border-[#7F00FF] text-white shadow-md'
-                : 'bg-[#FFFFFF] border-[#E2D9F3] text-[#2F3159] hover:bg-[#F3F0FF]'
+                ? 'bg-[#6D28D9] border-[#6D28D9] text-white shadow-md'
+                : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#172554] hover:bg-[#F4F6FB]'
             }`}
             title={isBigScreen ? "Switch to Standard View" : "Make Screen Big (Expansive Studio View)"}
           >
-            {isBigScreen ? <Minimize2 className="w-4 h-4 text-white" /> : <Maximize2 className="w-4 h-4 text-[#7F00FF]" />}
+            {isBigScreen ? <Minimize2 className="w-4 h-4 text-white" /> : <Maximize2 className="w-4 h-4 text-[#6D28D9]" />}
             <span>{isBigScreen ? 'Standard View' : 'Make Screen Big'}</span>
           </button>
 
           {/* Export Session JSON Button */}
           <button
             onClick={exportSessionDataJSON}
-            className="px-3.5 py-2 rounded-full border border-[#E2D9F3] bg-[#FFFFFF] hover:bg-[#F3F0FF] text-xs font-bold text-[#2F3159] transition-all shadow-sm flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-full border border-[#DCE3F0] bg-[#FFFFFF] hover:bg-[#F4F6FB] text-xs font-bold text-[#172554] transition-all shadow-sm flex items-center gap-1.5"
             title="Download recorded frame landmarks & angles as session JSON for offline replay and diagnostics"
           >
-            <Download className="w-3.5 h-3.5 text-[#7F00FF]" />
+            <Download className="w-3.5 h-3.5 text-[#6D28D9]" />
             <span className="hidden sm:inline">Export Session JSON</span>
             <span className="sm:hidden">JSON</span>
           </button>
@@ -1295,19 +1296,19 @@ export default function LiveCoachSession({
             }}
             className={`p-2.5 rounded-full border transition-all ${
               coachPrefs.voiceEnabled
-                ? 'bg-[#EDE9FE] border-[#7F00FF] text-[#2F3159]'
-                : 'bg-[#FFFFFF] border-[#E2D9F3] text-[#696C92]'
+                ? 'bg-[#EDE9FE] border-[#6D28D9] text-[#172554]'
+                : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#475569]'
             }`}
             title={coachPrefs.voiceEnabled ? "Mute voice coach" : "Enable voice coaching"}
           >
-            {coachPrefs.voiceEnabled ? <Volume2 className="w-4 h-4 text-[#7F00FF]" /> : <VolumeX className="w-4 h-4 text-[#696C92]" />}
+            {coachPrefs.voiceEnabled ? <Volume2 className="w-4 h-4 text-[#6D28D9]" /> : <VolumeX className="w-4 h-4 text-[#475569]" />}
           </button>
 
           {/* Finish Session CTA */}
           <button
             onClick={handleFinishAndSummarize}
             disabled={isAiEvaluating}
-            className="px-5 py-2.5 rounded-full font-bold text-xs bg-[#7F00FF] hover:bg-[#6E00DE] text-white shadow-md flex items-center gap-2 transition-all hover:scale-[1.02] disabled:opacity-50"
+            className="px-5 py-2.5 rounded-full font-bold text-xs bg-[#6D28D9] hover:bg-[#5B21B6] text-white shadow-md flex items-center gap-2 transition-all hover:scale-[1.02] disabled:opacity-50"
           >
             {isAiEvaluating ? (
               <>
@@ -1326,7 +1327,7 @@ export default function LiveCoachSession({
 
       {/* Permission Warning Banner if camera was blocked */}
       {permissionError && (
-        <div className="mb-6 p-4 rounded-2xl bg-[#FFF8E1] border border-[#FFE082] text-xs text-[#2F3159] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div className="mb-6 p-4 rounded-2xl bg-[#FFF8E1] border border-[#FFE082] text-xs text-[#172554] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
           <div className="flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
             <div>
@@ -1337,13 +1338,13 @@ export default function LiveCoachSession({
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => startCamera(selectedDeviceId, facingMode)}
-              className="px-3.5 py-1.5 rounded-full font-semibold text-xs bg-[#FFFFFF] border border-[#FFE082] text-[#2F3159] hover:bg-[#F3F0FF]"
+              className="px-3.5 py-1.5 rounded-full font-semibold text-xs bg-[#FFFFFF] border border-[#FFE082] text-[#172554] hover:bg-[#F4F6FB]"
             >
               Retry Camera
             </button>
             <button
               onClick={startDemoSimulation}
-              className="px-3.5 py-1.5 rounded-full font-semibold text-xs bg-[#7F00FF] text-white hover:bg-[#6E00DE]"
+              className="px-3.5 py-1.5 rounded-full font-semibold text-xs bg-[#6D28D9] text-white hover:bg-[#5B21B6]"
             >
               Use Practice Simulation
             </button>
@@ -1353,18 +1354,18 @@ export default function LiveCoachSession({
 
       {/* Vision Engine Init Error Notice with Retry Button (Requirement 6) */}
       {visionInitError && (
-        <div className="mb-6 p-4 rounded-2xl bg-[#FEF2F2] border border-[#FCA5A5] text-xs text-[#2F3159] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm animate-fade-in">
+        <div className="mb-6 p-4 rounded-2xl bg-[#FEF2F2] border border-[#FCA5A5] text-xs text-[#172554] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm animate-fade-in">
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-[#DC2626] block">MediaPipe Pose Engine Notice:</span>
+              <span className="font-bold text-[#B91C1C] block">MediaPipe Pose Engine Notice:</span>
               <span>{visionInitError}</span>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleRetryVision}
-              className="px-4 py-2 rounded-full font-semibold text-xs bg-[#7F00FF] text-white hover:bg-[#6E00DE] transition-all shadow-sm flex items-center gap-1.5"
+              className="px-4 py-2 rounded-full font-semibold text-xs bg-[#6D28D9] text-white hover:bg-[#5B21B6] transition-all shadow-sm flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry AI Vision</span>
@@ -1380,7 +1381,7 @@ export default function LiveCoachSession({
         <div className={isBigScreen || isDualScreenOpen ? "lg:col-span-12 flex flex-col gap-4" : "lg:col-span-8 xl:col-span-9 flex flex-col gap-4"}>
           
           {/* Dual-Tab Studio Bar: Switch between Single Screen, Dual Side-by-Side Tabs, or Focus Tab */}
-          <div className="flex items-center justify-between px-3 sm:px-4 py-2.5 rounded-2xl bg-[#1A1B35] border border-[#3D406E] text-white shadow-sm flex-wrap gap-2">
+          <div className="flex items-center justify-between px-3 sm:px-4 py-2.5 rounded-2xl bg-[#0F172A] border border-[#3D406E] text-white shadow-sm flex-wrap gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               {/* Tab 1: Primary Front Screen */}
               <button
@@ -1392,8 +1393,8 @@ export default function LiveCoachSession({
                 }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                   !isDualScreenOpen || dualViewMode === 'split' || dualViewMode === 'tab1'
-                    ? 'bg-[#7F00FF] text-white shadow-sm'
-                    : 'bg-[#242647] hover:bg-[#313461] text-[#C5C8E6]'
+                    ? 'bg-[#6D28D9] text-white shadow-sm'
+                    : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
                 }`}
               >
                 <Monitor className="w-3.5 h-3.5" />
@@ -1409,7 +1410,7 @@ export default function LiveCoachSession({
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                     dualViewMode === 'split' || dualViewMode === 'tab2'
                       ? 'bg-[#0284C7] text-white shadow-sm'
-                      : 'bg-[#242647] hover:bg-[#313461] text-[#C5C8E6]'
+                      : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
                   }`}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
@@ -1434,7 +1435,7 @@ export default function LiveCoachSession({
                     dualViewModeRef.current = 'split';
                     dualCameraClient.createSession(exercise.id, dualCameraSessionId);
                   }}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#242647] hover:bg-[#7F00FF] text-[#EDE9FE] hover:text-white border border-[#7F00FF]/50 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#0F172A] hover:bg-[#6D28D9] text-[#EDE9FE] hover:text-white border border-[#6D28D9]/50 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                   title="Open a separate second screen beside Screen 1 for Phone #2"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1451,8 +1452,8 @@ export default function LiveCoachSession({
                   onClick={() => setDualViewMode('split')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                     dualViewMode === 'split'
-                      ? 'bg-white text-[#1A1B35] shadow-sm'
-                      : 'bg-[#242647] hover:bg-[#313461] text-[#C5C8E6]'
+                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
                   }`}
                   title="Show both screens side-by-side"
                 >
@@ -1464,8 +1465,8 @@ export default function LiveCoachSession({
                   onClick={() => setDualViewMode('tab1')}
                   className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     dualViewMode === 'tab1'
-                      ? 'bg-white text-[#1A1B35] shadow-sm'
-                      : 'bg-[#242647] hover:bg-[#313461] text-[#C5C8E6]'
+                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
                   }`}
                 >
                   Tab 1 Only
@@ -1475,8 +1476,8 @@ export default function LiveCoachSession({
                   onClick={() => setDualViewMode('tab2')}
                   className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     dualViewMode === 'tab2'
-                      ? 'bg-white text-[#1A1B35] shadow-sm'
-                      : 'bg-[#242647] hover:bg-[#313461] text-[#C5C8E6]'
+                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
                   }`}
                 >
                   Tab 2 Only
@@ -1487,7 +1488,7 @@ export default function LiveCoachSession({
                     setIsDualScreenOpen(false);
                     isDualScreenOpenRef.current = false;
                   }}
-                  className="p-1.5 rounded-xl bg-[#242647] hover:bg-red-500/20 text-slate-300 hover:text-red-300 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-xl bg-[#0F172A] hover:bg-red-500/20 text-slate-300 hover:text-red-300 transition-colors cursor-pointer"
                   title="Close 2nd Screen tab"
                   aria-label="Close 2nd Screen tab"
                 >
@@ -1501,7 +1502,7 @@ export default function LiveCoachSession({
           <div className={isDualScreenOpen && dualViewMode === 'split' ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch" : "w-full"}>
             
             {/* SCREEN 1: FRONT CAMERA (PRIMARY VIEW — clean, full-size, never embeds Screen 2 inside it) */}
-            <div className={`relative w-full rounded-3xl overflow-hidden bg-[#1A1B35] border border-[#E2D9F3] shadow-lg flex items-center justify-center transition-all duration-300 ${
+            <div className={`relative w-full rounded-3xl overflow-hidden bg-[#0F172A] border border-[#DCE3F0] shadow-lg flex items-center justify-center transition-all duration-300 ${
               isDualScreenOpen && dualViewMode === 'tab2' ? 'hidden' : ''
             } ${
               isBigScreen 
@@ -1546,15 +1547,15 @@ export default function LiveCoachSession({
 
             {/* Camera Loading Spinner if initializing */}
             {isLoadingCamera && (
-              <div className="absolute inset-0 bg-[#1A1B35]/70 backdrop-blur-sm flex flex-col items-center justify-center z-20 text-white gap-3">
-                <RefreshCw className="w-8 h-8 text-[#7F00FF] animate-spin" />
+              <div className="absolute inset-0 bg-[#0F172A]/70 backdrop-blur-sm flex flex-col items-center justify-center z-20 text-white gap-3">
+                <RefreshCw className="w-8 h-8 text-[#6D28D9] animate-spin" />
                 <span className="text-xs font-semibold">Connecting Camera Feed...</span>
               </div>
             )}
 
             {/* Top Watermark / Status Badges */}
             <div className="absolute top-4 left-4 right-36 sm:right-44 z-20 flex flex-wrap items-center gap-2">
-              <div className="px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm border border-[#E2D9F3] text-xs font-semibold text-[#2F3159] shadow-sm flex items-center gap-1.5">
+              <div className="px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm border border-[#DCE3F0] text-xs font-semibold text-[#172554] shadow-sm flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
                 <span>{isDemoStream ? 'Simulation Active' : (facingMode === 'environment' ? 'Rear Camera Active' : 'Front Camera Active')}</span>
               </div>
@@ -1570,7 +1571,7 @@ export default function LiveCoachSession({
                     dualViewModeRef.current = 'split';
                     dualCameraClient.createSession(exercise.id, dualCameraSessionId);
                   }}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-[#EDE9FE]/95 hover:bg-[#DDD6FE] text-[#7F00FF] border border-[#DDD6FE] shadow-sm transition-all flex items-center gap-1.5 cursor-pointer touch-manipulation min-h-[32px]"
+                  className="px-3 py-1 rounded-full text-xs font-bold bg-[#EDE9FE]/95 hover:bg-[#DDD6FE] text-[#6D28D9] border border-[#DDD6FE] shadow-sm transition-all flex items-center gap-1.5 cursor-pointer touch-manipulation min-h-[32px]"
                   title="Open a separate 2nd screen next to Screen 1"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1584,11 +1585,11 @@ export default function LiveCoachSession({
                   type="button"
                   onClick={handleSwitchCamera}
                   disabled={isLoadingCamera}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-[#FFFFFF]/95 hover:bg-[#F3F0FF] active:scale-95 border border-[#E2D9F3] text-[#2F3159] shadow-sm transition-all flex items-center gap-1.5 touch-manipulation min-h-[32px] cursor-pointer"
+                  className="px-3 py-1 rounded-full text-xs font-bold bg-[#FFFFFF]/95 hover:bg-[#F4F6FB] active:scale-95 border border-[#DCE3F0] text-[#172554] shadow-sm transition-all flex items-center gap-1.5 touch-manipulation min-h-[32px] cursor-pointer"
                   title={`Switch to ${facingMode === 'user' ? 'rear' : 'front'} camera`}
                   aria-label="Switch camera"
                 >
-                  <SwitchCamera className={`w-3.5 h-3.5 text-[#7F00FF] ${isLoadingCamera ? 'animate-spin' : ''}`} />
+                  <SwitchCamera className={`w-3.5 h-3.5 text-[#6D28D9] ${isLoadingCamera ? 'animate-spin' : ''}`} />
                   <span>{facingMode === 'user' ? 'Switch to Rear' : 'Switch to Front'}</span>
                 </button>
               )}
@@ -1602,7 +1603,7 @@ export default function LiveCoachSession({
                     startDemoSimulation();
                   }
                 }}
-                className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFFFFF]/90 hover:bg-[#F3F0FF] border border-[#E2D9F3] text-[#2F3159] shadow-sm transition-all"
+                className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFFFFF]/90 hover:bg-[#F4F6FB] border border-[#DCE3F0] text-[#172554] shadow-sm transition-all"
                 title="Toggle between live camera and simulated demonstration"
               >
                 {isDemoStream ? '📷 Switch to Live Camera' : '🎬 Practice Simulation'}
@@ -1662,7 +1663,7 @@ export default function LiveCoachSession({
 
             {/* Live Pose Data Monitor Panel (Requirements 3 & 8) */}
             {showDebugHUD && (
-              <div className="absolute top-20 right-4 z-30 w-80 sm:w-96 p-4 rounded-3xl bg-[#0F1020]/95 backdrop-blur-md border border-[#7F00FF]/50 text-white font-mono text-[11px] shadow-2xl animate-fade-in max-h-[80vh] overflow-y-auto">
+              <div className="absolute top-20 right-4 z-30 w-80 sm:w-96 p-4 rounded-3xl bg-[#0F1020]/95 backdrop-blur-md border border-[#6D28D9]/50 text-white font-mono text-[11px] shadow-2xl animate-fade-in max-h-[80vh] overflow-y-auto">
                 <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-3">
                   <span className="font-bold text-[#BBF7D0] flex items-center gap-1.5 text-xs">
                     <Activity className="w-4 h-4 text-[#16A34A]" />
@@ -1681,7 +1682,7 @@ export default function LiveCoachSession({
                     </span>
                     <div className="flex justify-between text-[11px]">
                       <span className="text-white/60">Camera Connected:</span>
-                      <strong className={isCameraActive ? "text-[#16A34A]" : "text-[#DC2626]"}>
+                      <strong className={isCameraActive ? "text-[#16A34A]" : "text-[#B91C1C]"}>
                         {isCameraActive ? (isDemoStream ? 'YES (SIMULATION)' : 'YES (LIVE WEBCAM)') : 'NO'}
                       </strong>
                     </div>
@@ -1738,7 +1739,7 @@ export default function LiveCoachSession({
                     </span>
                     <div className="flex justify-between text-[11px]">
                       <span className="text-white/60">Pose Detected:</span>
-                      <strong className={isPoseDetected ? "text-[#16A34A]" : "text-[#DC2626]"}>
+                      <strong className={isPoseDetected ? "text-[#16A34A]" : "text-[#B91C1C]"}>
                         {isPoseDetected ? 'YES' : 'NO'}
                       </strong>
                     </div>
@@ -1878,7 +1879,7 @@ export default function LiveCoachSession({
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         onClick={exportSessionDataJSON}
-                        className="px-2.5 py-1.5 rounded-xl bg-[#7F00FF] hover:bg-[#6E00DE] text-white font-bold text-[10px] flex items-center justify-center gap-1 shadow-sm transition-transform active:scale-95"
+                        className="px-2.5 py-1.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-[10px] flex items-center justify-center gap-1 shadow-sm transition-transform active:scale-95"
                         title="Download rolling telemetry buffer as JSON"
                       >
                         <Download className="w-3 h-3" />
@@ -1904,8 +1905,8 @@ export default function LiveCoachSession({
                 onClick={() => setShowGhostTarget(!showGhostTarget)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold border backdrop-blur-sm shadow-sm transition-all ${
                   showGhostTarget
-                    ? 'bg-[#EDE9FE]/95 border-[#7F00FF] text-[#2F3159]'
-                    : 'bg-[#FFFFFF]/70 border-[#E2D9F3] text-[#696C92]'
+                    ? 'bg-[#EDE9FE]/95 border-[#6D28D9] text-[#172554]'
+                    : 'bg-[#FFFFFF]/70 border-[#DCE3F0] text-[#475569]'
                 }`}
                 title="Toggle Target Ghost Exoskeleton (Benchmark Right Position)"
               >
@@ -1916,8 +1917,8 @@ export default function LiveCoachSession({
                 onClick={() => setShowAdvancedOverlay(!showAdvancedOverlay)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold border backdrop-blur-sm shadow-sm transition-all ${
                   showAdvancedOverlay
-                    ? 'bg-[#EDE9FE]/95 border-[#7F00FF] text-[#2F3159]'
-                    : 'bg-[#FFFFFF]/70 border-[#E2D9F3] text-[#696C92]'
+                    ? 'bg-[#EDE9FE]/95 border-[#6D28D9] text-[#172554]'
+                    : 'bg-[#FFFFFF]/70 border-[#DCE3F0] text-[#475569]'
                 }`}
                 title="Toggle on-video angle & depth HUD overlay"
               >
@@ -1928,8 +1929,8 @@ export default function LiveCoachSession({
                 onClick={() => setShowSkeleton(!showSkeleton)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold border backdrop-blur-sm shadow-sm transition-all ${
                   showSkeleton
-                    ? 'bg-[#FFFFFF]/90 border-[#7F00FF] text-[#2F3159]'
-                    : 'bg-[#FFFFFF]/70 border-[#E2D9F3] text-[#696C92]'
+                    ? 'bg-[#FFFFFF]/90 border-[#6D28D9] text-[#172554]'
+                    : 'bg-[#FFFFFF]/70 border-[#DCE3F0] text-[#475569]'
                 }`}
               >
                 {showSkeleton ? 'User Skeleton: ON' : 'User Skeleton: OFF'}
@@ -2039,7 +2040,7 @@ export default function LiveCoachSession({
                           <img src={inlineQrUrl} alt="Scan with Phone #2" className="w-32 h-32 rounded-xl" />
                         ) : (
                           <div className="w-32 h-32 flex items-center justify-center bg-slate-100 rounded-xl">
-                            <RefreshCw className="w-6 h-6 text-[#7F00FF] animate-spin" />
+                            <RefreshCw className="w-6 h-6 text-[#6D28D9] animate-spin" />
                           </div>
                         )}
                       </div>
@@ -2098,15 +2099,15 @@ export default function LiveCoachSession({
           {/* Live Real-time AI Coach Cue + Camera Controls Row */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
             {coachMessage && (
-              <div className="xl:col-span-5 calm-card p-3 sm:p-3.5 flex items-center gap-3 border border-[#E2D9F3] shadow-sm animate-fade-in">
-                <div className="w-8 h-8 rounded-full bg-[#EDE9FE] text-[#7F00FF] flex items-center justify-center shrink-0 shadow-sm">
-                  <Sparkles className="w-4 h-4 text-[#7F00FF]" />
+              <div className="xl:col-span-5 calm-card p-3 sm:p-3.5 flex items-center gap-3 border border-[#DCE3F0] shadow-sm animate-fade-in">
+                <div className="w-8 h-8 rounded-full bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center shrink-0 shadow-sm">
+                  <Sparkles className="w-4 h-4 text-[#6D28D9]" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="text-[10px] font-bold text-[#7F00FF] uppercase tracking-wider block">
+                  <span className="text-[10px] font-bold text-[#6D28D9] uppercase tracking-wider block">
                     AI Real-Time Coach Cue
                   </span>
-                  <p className="text-xs sm:text-sm font-semibold text-[#2F3159] leading-snug">
+                  <p className="text-xs sm:text-sm font-semibold text-[#172554] leading-snug">
                     {coachMessage}
                   </p>
                 </div>
@@ -2114,17 +2115,19 @@ export default function LiveCoachSession({
             )}
 
             {/* Camera Switcher & Status Bar */}
-            <div className={`${coachMessage ? 'xl:col-span-7' : 'xl:col-span-12'} calm-surface p-3 rounded-2xl flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#696C92]`}>
+            <div className={`${coachMessage ? 'xl:col-span-7' : 'xl:col-span-12'} calm-surface p-3 rounded-2xl flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#475569]`}>
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#7F00FF] shrink-0" />
-                <span className="font-medium text-[#2F3159]">
+                <ShieldCheck className="w-4 h-4 text-[#6D28D9] shrink-0" />
+                <span className="font-medium text-[#172554]">
                   {isSecondaryConnected
                     ? `Dual Tracking Active (${dualCameraSessionId})`
                     : isDualScreenOpen
                       ? 'Dual Tab Ready — Pair Phone #2'
                       : isSquatExercise
                         ? 'Front View (Hip Depth)'
-                        : 'Side Profile (Elbow Angle)'}
+                        : isStandingExercise
+                          ? `Front View (${exercise.name})`
+                          : 'Side Profile (Elbow Angle)'}
                 </span>
               </div>
 
@@ -2142,7 +2145,7 @@ export default function LiveCoachSession({
                   className={`px-3.5 py-1.5 rounded-full font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 touch-manipulation min-h-[34px] cursor-pointer ${
                     isSecondaryConnected
                       ? 'bg-[#16A34A] hover:bg-[#15803D] text-white'
-                      : 'bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#7F00FF]'
+                      : 'bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#6D28D9]'
                   }`}
                   title="Open 2nd camera screen / pair Phone #2"
                 >
@@ -2155,7 +2158,7 @@ export default function LiveCoachSession({
                     type="button"
                     onClick={handleSwitchCamera}
                     disabled={isLoadingCamera}
-                    className="px-3.5 py-1.5 rounded-full bg-[#7F00FF] hover:bg-[#6E00DE] active:scale-95 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 touch-manipulation min-h-[34px] cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-full bg-[#6D28D9] hover:bg-[#5B21B6] active:scale-95 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 touch-manipulation min-h-[34px] cursor-pointer"
                     title={`Switch to ${facingMode === 'user' ? 'rear' : 'front'} camera`}
                     aria-label="Switch camera"
                   >
@@ -2165,8 +2168,8 @@ export default function LiveCoachSession({
                 )}
 
                 {availableDevices.length > 1 && (
-                  <div className="flex items-center gap-1.5 bg-[#FFFFFF] px-2.5 py-1 rounded-full border border-[#E2D9F3]">
-                    <SwitchCamera className="w-3.5 h-3.5 text-[#7F00FF]" />
+                  <div className="flex items-center gap-1.5 bg-[#FFFFFF] px-2.5 py-1 rounded-full border border-[#DCE3F0]">
+                    <SwitchCamera className="w-3.5 h-3.5 text-[#6D28D9]" />
                     <select
                       value={selectedDeviceId}
                       onChange={(e) => {
@@ -2179,7 +2182,7 @@ export default function LiveCoachSession({
                         const newFacing = isBack ? 'environment' : (isFront ? 'user' : facingMode);
                         startCamera(newDevId, newFacing);
                       }}
-                      className="bg-transparent text-[11px] font-semibold text-[#2F3159] focus:outline-none cursor-pointer max-w-[140px]"
+                      className="bg-transparent text-[11px] font-semibold text-[#172554] focus:outline-none cursor-pointer max-w-[140px]"
                     >
                       {availableDevices.map(dev => (
                         <option key={dev.deviceId} value={dev.deviceId}>
@@ -2192,14 +2195,14 @@ export default function LiveCoachSession({
 
                 <button
                   onClick={() => startCamera(selectedDeviceId, facingMode)}
-                  className="px-3 py-1.5 rounded-full bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] font-semibold text-[11px] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-full bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] font-semibold text-[11px] transition-colors cursor-pointer"
                 >
                   Reconnect
                 </button>
 
                 <button
                   onClick={startDemoSimulation}
-                  className="px-3 py-1.5 rounded-full bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] font-semibold text-[11px] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-full bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] font-semibold text-[11px] transition-colors cursor-pointer"
                 >
                   Demo Clip
                 </button>
@@ -2220,11 +2223,11 @@ export default function LiveCoachSession({
           {/* ========================================================================= */}
           <div className="calm-card p-5 text-center flex flex-col justify-between">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#696C92]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
                 Verified Repetitions
               </span>
               {liveAngle !== null && (
-                <span className="text-[11px] font-mono font-bold text-[#7F00FF] bg-[#EDE9FE] px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-mono font-bold text-[#6D28D9] bg-[#EDE9FE] px-2 py-0.5 rounded-full">
                   {isSquatExercise ? `Hip Depth: ${liveAngle}%` : `Elbow: ${liveAngle}°`}
                 </span>
               )}
@@ -2232,7 +2235,7 @@ export default function LiveCoachSession({
 
             {/* Big Valid Rep Counter */}
             <div className="flex items-baseline justify-center gap-2 my-2">
-              <span className="text-6xl font-black font-sans text-[#2F3159] tracking-tight">
+              <span className="text-6xl font-black font-sans text-[#172554] tracking-tight">
                 {validReps}
               </span>
               <span className="text-sm font-semibold text-[#16A34A]">valid reps</span>
@@ -2247,55 +2250,55 @@ export default function LiveCoachSession({
                 ⚠ {completedImperfectReps} Imperfect
               </span>
               {invalidReps > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEE2E2] text-[#DC2626] border border-[#FECACA]">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]">
                   ✕ {invalidReps} Incomplete
                 </span>
               )}
               {rejectedCount > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F3F4F6] text-[#696C92] border border-[#E5E7EB]">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F3F4F6] text-[#475569] border border-[#E5E7EB]">
                   🚫 {rejectedCount} Rejected
                 </span>
               )}
             </div>
 
             {/* Dynamic Movement State Machine Pill */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#F3F0FF] border border-[#E2D9F3] text-[#2F3159] mt-1">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#F4F6FB] border border-[#DCE3F0] text-[#172554] mt-1">
               <span className={`w-2 h-2 rounded-full ${
                 engineState.includes('BOTTOM') || engineState.includes('REPETITION_COMPLETED') || engineState.includes('REP_COMPLETED')
                   ? 'bg-[#16A34A] animate-ping' 
                   : engineState.includes('GOING') || engineState.includes('LOWERING') || engineState.includes('RISING')
                     ? 'bg-[#D97706]' 
-                    : 'bg-[#7F00FF]'
+                    : 'bg-[#6D28D9]'
               }`} />
               <span>State: {engineState.replace(/_/g, ' ')}</span>
             </div>
 
             {/* Calibration & Tracking Status */}
-            <div className="mt-3 pt-3 border-t border-[#E2D9F3] text-xs flex items-center justify-between">
-              <span className="text-[#696C92]">Vision Confidence:</span>
+            <div className="mt-3 pt-3 border-t border-[#DCE3F0] text-xs flex items-center justify-between">
+              <span className="text-[#475569]">Vision Confidence:</span>
               <strong className={trackingConfidence >= 60 ? "text-[#16A34A]" : "text-[#D97706]"}>
                 {trackingConfidence}% ({isCalibrated ? "Calibrated" : "Calibrating..."})
               </strong>
             </div>
 
             {/* Coaching Form Hint */}
-            <p className="text-[11px] text-[#696C92] mt-2 leading-relaxed">
+            <p className="text-[11px] text-[#475569] mt-2 leading-relaxed">
               {exercise.id === 'pushups'
                 ? 'Every completed push-up counts as a repetition! Form adjustments (e.g. hip alignment or depth) give live cues and adjust your quality score without rejecting your repetition.'
                 : isSquatExercise
                   ? 'Stand tall for 1–2 s to calibrate, then squat. Every full hip descent counts — form faults give coaching cues but never block counting.'
-                  : 'Pull weights to peak contraction with smooth tempo, then lower with control.'}
+                  : 'Move smoothly through the full range of motion and return to standing posture after each rep.'}
             </p>
           </div>
 
           {/* DUAL EXOSKELETON LIVE DEPTH & GUIDANCE GAUGE CARD */}
           <div className="calm-card p-5 flex flex-col gap-3">
-            <div className="flex items-center justify-between border-b border-[#E2D9F3] pb-2">
+            <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-2">
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-lg bg-[#EDE9FE] text-[#2F3159] flex items-center justify-center font-bold text-xs">
+                <div className="w-6 h-6 rounded-lg bg-[#EDE9FE] text-[#172554] flex items-center justify-center font-bold text-xs">
                   🎯
                 </div>
-                <span className="text-xs font-bold text-[#2F3159] uppercase tracking-wider">
+                <span className="text-xs font-bold text-[#172554] uppercase tracking-wider">
                   {isSquatExercise ? 'Hip Descent Tracking' : 'Top & Bottom Benchmarks'}
                 </span>
               </div>
@@ -2304,7 +2307,7 @@ export default function LiveCoachSession({
                   ? 'bg-[#DCFCE7] text-[#16A34A] border-[#BBF7D0]'
                   : depthPercentage >= 30
                   ? 'bg-[#FFF8E1] text-[#D97706] border-[#FFE082]'
-                  : 'bg-[#F3F0FF] text-[#696C92] border-[#E2D9F3]'
+                  : 'bg-[#F4F6FB] text-[#475569] border-[#DCE3F0]'
               }`}>
                 {depthPercentage}% Depth
               </span>
@@ -2313,19 +2316,19 @@ export default function LiveCoachSession({
             {/* Depth Progress Bar */}
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs font-semibold">
-                <span className="text-[#696C92]">Live Motion Range</span>
+                <span className="text-[#475569]">Live Motion Range</span>
                 <span className={depthPercentage >= 70 ? "text-[#16A34A]" : "text-[#D97706]"}>
                   {depthPercentage}% / 100%
                 </span>
               </div>
-              <div className="w-full h-3 rounded-full bg-[#F3F0FF] overflow-hidden p-0.5 border border-[#E2D9F3]">
+              <div className="w-full h-3 rounded-full bg-[#F4F6FB] overflow-hidden p-0.5 border border-[#DCE3F0]">
                 <div
                   className={`h-full rounded-full transition-all duration-150 ${
                     depthPercentage >= 70
                       ? 'bg-[#16A34A]'
                       : depthPercentage >= 30
                       ? 'bg-[#D97706]'
-                      : 'bg-[#7F00FF]'
+                      : 'bg-[#6D28D9]'
                   }`}
                   style={{ width: `${depthPercentage}%` }}
                 />
@@ -2334,27 +2337,27 @@ export default function LiveCoachSession({
 
             {/* Joint Angle Guidance Telemetry */}
             <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-              <div className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#E2D9F3]">
-                <span className="text-[10px] text-[#696C92] block font-medium">
+              <div className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0]">
+                <span className="text-[10px] text-[#475569] block font-medium">
                   {isSquatExercise ? 'Hip Descent Depth' : 'Your Joint Position'}
                 </span>
-                <span className="text-sm font-bold text-[#2F3159]">
+                <span className="text-sm font-bold text-[#172554]">
                   {isSquatExercise
                     ? `${depthTelemetry.currentAngle ?? liveAngle ?? 0}%`
                     : `${depthTelemetry.currentAngle || liveAngle || 160}°`}
                 </span>
-                <span className="text-[10px] text-[#696C92] block">
+                <span className="text-[10px] text-[#475569] block">
                   ({depthTelemetry.jointLabel || (isSquatExercise ? 'Hip Depth' : 'Elbow')})
                 </span>
               </div>
               <div className="p-2.5 rounded-xl bg-[#EDE9FE]/40 border border-[#EDE9FE]">
-                <span className="text-[10px] text-[#7F00FF] block font-medium">Target Depth</span>
-                <span className="text-sm font-bold text-[#7F00FF]">
+                <span className="text-[10px] text-[#6D28D9] block font-medium">Target Depth</span>
+                <span className="text-sm font-bold text-[#6D28D9]">
                   {isSquatExercise
                     ? `${depthTelemetry.targetAngle || 100}%`
                     : `${depthTelemetry.targetAngle || 90}°`}
                 </span>
-                <span className="text-[10px] text-[#7F00FF] block">
+                <span className="text-[10px] text-[#6D28D9] block">
                   {isSquatExercise
                     ? `(${depthTelemetry.needToBend ?? 0}% more depth needed)`
                     : `(Bend ${depthTelemetry.needToBend || 0}° more)`}
@@ -2363,11 +2366,11 @@ export default function LiveCoachSession({
             </div>
 
             {/* Dynamic Status / Action Cue */}
-            <div className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#E2D9F3] text-xs flex items-center gap-2">
+            <div className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0] text-xs flex items-center gap-2">
               <div className={`w-2 h-2 rounded-full shrink-0 ${
                 depthPercentage >= 70 ? 'bg-[#16A34A] animate-ping' : 'bg-[#D97706]'
               }`} />
-              <span className="text-[#2F3159] font-medium leading-tight">
+              <span className="text-[#172554] font-medium leading-tight">
                 {depthPercentage >= 70 && (engineState.includes('BOTTOM') || engineState.includes('ASCENDING') || engineState.includes('REP_COUNTED'))
                   ? (isSquatExercise
                       ? '✓ Good squat depth! Drive back up to standing.'
@@ -2390,9 +2393,9 @@ export default function LiveCoachSession({
             <div className={`calm-card p-4 flex flex-col gap-2 max-h-56 overflow-y-auto animate-fade-in ${
               isBigScreen || isDualScreenOpen ? 'md:col-span-2 xl:col-span-4 order-last' : ''
             }`}>
-              <div className="flex items-center justify-between border-b border-[#E2D9F3] pb-2">
-                <span className="text-xs font-bold text-[#2F3159] uppercase tracking-wider flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5 text-[#7F00FF]" />
+              <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-2">
+                <span className="text-xs font-bold text-[#172554] uppercase tracking-wider flex items-center gap-1.5">
+                  <Award className="w-3.5 h-3.5 text-[#6D28D9]" />
                   <span>Rep-by-Rep Record ({repsLedger.length})</span>
                 </span>
                 <span className="text-[10px] text-[#16A34A] font-semibold">Live Score</span>
@@ -2410,7 +2413,7 @@ export default function LiveCoachSession({
                   const duration = rep?.durationSec || '1.0';
 
                   return (
-                    <div key={repNum} className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#E2D9F3] flex items-center justify-between text-xs">
+                    <div key={repNum} className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0] flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
                         <span className={`w-5 h-5 rounded-full font-bold text-[10px] flex items-center justify-center shrink-0 ${
                           rep?.isValid ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FFF8E1] text-[#D97706]'
@@ -2418,10 +2421,10 @@ export default function LiveCoachSession({
                           #{repNum}
                         </span>
                         <div className="min-w-0">
-                          <span className="text-[#2F3159] font-semibold text-[11px] block truncate max-w-[140px]">
+                          <span className="text-[#172554] font-semibold text-[11px] block truncate max-w-[140px]">
                             {title}
                           </span>
-                          <span className="text-[10px] text-[#696C92] block">
+                          <span className="text-[10px] text-[#475569] block">
                             Depth: {depthLabel} • {duration}s
                           </span>
                         </div>
@@ -2431,7 +2434,7 @@ export default function LiveCoachSession({
                           ? 'bg-[#DCFCE7] text-[#16A34A] border-[#BBF7D0]'
                           : score >= 75
                             ? 'bg-[#FFF8E1] text-[#D97706] border-[#FFE082]'
-                            : 'bg-[#FFEBEE] text-[#DC2626] border-[#FFCDD2]'
+                            : 'bg-[#FFEBEE] text-[#B91C1C] border-[#FFCDD2]'
                       }`}>
                         {score}%
                       </span>
@@ -2445,8 +2448,8 @@ export default function LiveCoachSession({
           {/* Live Movement Check Checklist */}
           <div className="calm-card p-5 flex flex-col justify-between gap-2.5">
             <div className="space-y-2">
-              <div className="flex items-center justify-between border-b border-[#E2D9F3] pb-2">
-                <span className="text-xs font-bold text-[#2F3159] uppercase tracking-wider">
+              <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-2">
+                <span className="text-xs font-bold text-[#172554] uppercase tracking-wider">
                   Live Movement Checks
                 </span>
                 <span className="text-[10px] text-[#16A34A] font-semibold px-2 py-0.5 rounded-full bg-[#DCFCE7]">
@@ -2459,9 +2462,9 @@ export default function LiveCoachSession({
                 {Object.entries(frontChecklist).map(([key, item]) => (
                   <div
                     key={key}
-                    className="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#E2D9F3] flex items-center justify-between gap-2"
+                    className="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0] flex items-center justify-between gap-2"
                   >
-                    <span className="text-xs font-semibold text-[#2F3159] truncate">
+                    <span className="text-xs font-semibold text-[#172554] truncate">
                       {item.label}
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
@@ -2477,12 +2480,12 @@ export default function LiveCoachSession({
             </div>
 
             {/* Back View Checks (Optional Toggle & Dual Screen Shortcut) */}
-            <div className="pt-2.5 border-t border-[#E2D9F3] flex items-center justify-between gap-2 flex-wrap">
+            <div className="pt-2.5 border-t border-[#DCE3F0] flex items-center justify-between gap-2 flex-wrap">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#696C92] block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#475569] block">
                   Back View Checks
                 </span>
-                <span className="text-[10px] text-[#696C92]">
+                <span className="text-[10px] text-[#475569]">
                   {isSecondaryConnected
                     ? `Screen 2 Synced (${dualCameraSessionId})`
                     : includeBackCheck ? 'Posterior check ON' : 'Optional (OFF)'}
@@ -2502,7 +2505,7 @@ export default function LiveCoachSession({
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1 transition-all cursor-pointer ${
                     isSecondaryConnected
                       ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#16A34A]'
-                      : 'bg-[#EDE9FE] border-[#7F00FF] text-[#7F00FF] hover:bg-[#DDD6FE]'
+                      : 'bg-[#EDE9FE] border-[#6D28D9] text-[#6D28D9] hover:bg-[#DDD6FE]'
                   }`}
                   title="Open 2nd screen for back camera view"
                 >
@@ -2514,8 +2517,8 @@ export default function LiveCoachSession({
                   onClick={() => setIncludeBackCheck(!includeBackCheck)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1 transition-all cursor-pointer ${
                     includeBackCheck
-                      ? 'bg-[#EDE9FE] border-[#7F00FF] text-[#2F3159]'
-                      : 'bg-[#FFFFFF] border-[#E2D9F3] text-[#696C92]'
+                      ? 'bg-[#EDE9FE] border-[#6D28D9] text-[#172554]'
+                      : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#475569]'
                   }`}
                 >
                   {includeBackCheck ? <ToggleRight className="w-3.5 h-3.5 text-[#16A34A]" /> : <ToggleLeft className="w-3.5 h-3.5" />}
@@ -2528,23 +2531,23 @@ export default function LiveCoachSession({
           {/* Session Controls, Audio Coach & Finish CTA Card */}
           <div className="calm-card p-5 text-xs flex flex-col justify-between gap-3">
             <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-[#E2D9F3] pb-2">
-                <span className="font-bold text-[#2F3159] uppercase tracking-wider text-xs">
+              <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-2">
+                <span className="font-bold text-[#172554] uppercase tracking-wider text-xs">
                   Session Studio & Audio
                 </span>
                 <button
                   onClick={() => setShowSettings(!showSettings)}
-                  className="p-1 text-[#696C92] hover:text-[#2F3159] cursor-pointer"
+                  className="p-1 text-[#475569] hover:text-[#172554] cursor-pointer"
                   title="Audio coach settings"
                 >
                   <Settings className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="p-3 rounded-2xl bg-[#FFFFFF] border border-[#E2D9F3] flex items-center justify-between">
+              <div className="p-3 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0] flex items-center justify-between">
                 <div>
-                  <span className="font-semibold text-[#2F3159] block">Web Speech Coach</span>
-                  <span className="text-[11px] text-[#696C92]">
+                  <span className="font-semibold text-[#172554] block">Web Speech Coach</span>
+                  <span className="text-[11px] text-[#475569]">
                     {coachPrefs.voiceEnabled ? 'Voice guidance active' : 'Audio muted'}
                   </span>
                 </div>
@@ -2557,8 +2560,8 @@ export default function LiveCoachSession({
                   }}
                   className={`px-3 py-1 rounded-full font-bold text-[11px] border transition-colors cursor-pointer ${
                     coachPrefs.voiceEnabled
-                      ? 'bg-[#EDE9FE] border-[#7F00FF] text-[#7F00FF]'
-                      : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#696C92]'
+                      ? 'bg-[#EDE9FE] border-[#6D28D9] text-[#6D28D9]'
+                      : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#475569]'
                   }`}
                 >
                   {coachPrefs.voiceEnabled ? 'Mute' : 'Enable'}
@@ -2569,17 +2572,17 @@ export default function LiveCoachSession({
                 <button
                   type="button"
                   onClick={() => setIsBigScreen(!isBigScreen)}
-                  className="py-2 px-3 rounded-xl bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="py-2 px-3 rounded-xl bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  {isBigScreen ? <Minimize2 className="w-3.5 h-3.5 text-[#7F00FF]" /> : <Maximize2 className="w-3.5 h-3.5 text-[#7F00FF]" />}
+                  {isBigScreen ? <Minimize2 className="w-3.5 h-3.5 text-[#6D28D9]" /> : <Maximize2 className="w-3.5 h-3.5 text-[#6D28D9]" />}
                   <span>{isBigScreen ? 'Normal Size' : 'Expand View'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={exportSessionDataJSON}
-                  className="py-2 px-3 rounded-xl bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="py-2 px-3 rounded-xl bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#7F00FF]" />
+                  <Download className="w-3.5 h-3.5 text-[#6D28D9]" />
                   <span>Export JSON</span>
                 </button>
               </div>
@@ -2589,7 +2592,7 @@ export default function LiveCoachSession({
             <button
               onClick={handleFinishAndSummarize}
               disabled={isAiEvaluating}
-              className="w-full py-3.5 rounded-full font-bold text-xs bg-[#7F00FF] hover:bg-[#6E00DE] text-white shadow-md flex items-center justify-center gap-2 transition-all hover:scale-[1.01] disabled:opacity-50 cursor-pointer"
+              className="w-full py-3.5 rounded-full font-bold text-xs bg-[#6D28D9] hover:bg-[#5B21B6] text-white shadow-md flex items-center justify-center gap-2 transition-all hover:scale-[1.01] disabled:opacity-50 cursor-pointer"
             >
               {isAiEvaluating ? (
                 <>

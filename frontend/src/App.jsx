@@ -110,9 +110,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F0FF] text-[#2F3159] flex flex-col font-sans selection:bg-[#EDE9FE] selection:text-[#7F00FF]">
+    <div className="min-h-screen bg-[#EEF2F9] text-[#172554] flex flex-col font-sans selection:bg-[#EDE9FE] selection:text-[#6D28D9]">
       
-      {/* Peaceful Global Navbar */}
+      {/* Global Studio Navbar */}
       <Navbar
         currentScreen={currentScreen}
         onNavigate={setCurrentScreen}
@@ -121,9 +121,10 @@ export default function App() {
         onStartMoving={handleStartMoving}
       />
 
-      {/* Main Dynamic Viewport */}
+      {/* Main Dynamic Viewport with smooth route transition */}
       <main className="flex-1 w-full">
         <ErrorBoundary onReset={handleReturnHome}>
+        <div key={currentScreen} className="animate-page-enter">
         {currentScreen === 'welcome' && (
           <Welcome
             onStartMoving={handleStartMoving}
@@ -201,6 +202,7 @@ export default function App() {
             onBack={handleReturnHome}
           />
         )}
+        </div>
         </ErrorBoundary>
       </main>
 

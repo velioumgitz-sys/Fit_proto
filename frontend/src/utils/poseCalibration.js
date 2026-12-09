@@ -56,19 +56,24 @@ export function evaluateCameraCalibration(exerciseId, landmarks) {
   // 2. Exercise-Specific Required Joints Check
   let requiredJointsPassed = false;
   const isPushup = exerciseId === 'pushups';
-  const isSquat = exerciseId === 'weighted-squats' || exerciseId === 'basic-squats' || exerciseId?.includes('squat');
-  const isRow = exerciseId.includes('row');
+  const isSquat = exerciseId === 'weighted-squats' || exerciseId === 'basic-squats' || exerciseId === 'sumo-squats' || exerciseId?.includes('squat');
+  const isStandingLower = ['lunges', 'calf-raises', 'knee-raises'].includes(exerciseId);
+  const isFullBody = exerciseId === 'jumping-jacks';
 
   if (isPushup) {
     // Needs shoulder, elbow, wrist/hip on at least one dominant side
     const leftSide = getVis(sL) > 0.25 && getVis(eL) > 0.22 && (getVis(wL) > 0.20 || getVis(hL) > 0.25);
     const rightSide = getVis(sR) > 0.25 && getVis(eR) > 0.22 && (getVis(wR) > 0.20 || getVis(hR) > 0.25);
     requiredJointsPassed = leftSide || rightSide;
-  } else if (isSquat) {
+  } else if (isSquat || isStandingLower) {
     // Needs hips, knees, ankles, and shoulders
     const lowerBody = (getVis(kL) > 0.25 || getVis(kR) > 0.25) && (getVis(hL) > 0.25 || getVis(hR) > 0.25);
     const upperBody = getVis(sL) > 0.25 || getVis(sR) > 0.25;
     requiredJointsPassed = lowerBody && upperBody;
+  } else if (isFullBody) {
+    const upperBody = (getVis(sL) > 0.25 || getVis(sR) > 0.25) && (getVis(wL) > 0.20 || getVis(wR) > 0.20);
+    const lowerBody = getVis(hL) > 0.25 || getVis(hR) > 0.25;
+    requiredJointsPassed = upperBody && lowerBody;
   } else {
     // Rows: shoulders, elbows, wrists, hips
     requiredJointsPassed = (getVis(sL) > 0.25 || getVis(sR) > 0.25) && (getVis(wL) > 0.20 || getVis(wR) > 0.20) && (getVis(hL) > 0.25 || getVis(hR) > 0.25);

@@ -422,19 +422,35 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
   }
 
   // Comparison Table
+  const primaryMetricLabel = selectedExercise.id === 'pushups'
+    ? 'Elbow Flexion Depth'
+    : selectedExercise.id === 'calf-raises'
+      ? 'Heel Elevation Range'
+      : selectedExercise.id === 'jumping-jacks'
+        ? 'Overhead Arm & Leg Sync'
+        : selectedExercise.id === 'knee-raises'
+          ? 'Knee Lift Height'
+          : 'Knee Flexion Depth';
+
+  const alignmentMetricLabel = selectedExercise.id === 'pushups'
+    ? 'Spinal Plank Alignment'
+    : selectedExercise.id === 'jumping-jacks'
+      ? 'Shoulder & Landing Symmetry'
+      : 'Knee & Hip Tracking Alignment';
+
   const comparisonTable = [
     {
-      bodyPart: selectedExercise.id === 'pushups' ? 'Elbow Flexion Depth' : 'Knee Flexion Depth',
+      bodyPart: primaryMetricLabel,
       side: 'front',
-      referenceMovement: 'Reaches full 90° targeted joint inflection depth',
-      yourMovement: repCount > 0 ? `Achieved peak angle of ~${countedReps[0]?.peakAngle || 92}°` : 'Movement depth not detected',
+      referenceMovement: 'Reaches full targeted range of motion',
+      yourMovement: repCount > 0 ? `Achieved peak metric of ~${countedReps[0]?.peakAngle || 92}°` : 'Movement depth not detected',
       status: romScore >= 80 ? 'Optimal' : 'Needs Adjustment',
       statusType: romScore >= 80 ? 'success' : 'warning'
     },
     {
-      bodyPart: selectedExercise.id === 'pushups' ? 'Spinal Plank Alignment' : 'Knee Tracking Alignment',
+      bodyPart: alignmentMetricLabel,
       side: 'front',
-      referenceMovement: 'Rigid straight line with zero lateral deviation',
+      referenceMovement: 'Balanced posture with minimal lateral drift',
       yourMovement: alignmentScore >= 80 ? 'Solid balanced alignment maintained' : 'Moderate deviation noted during movement',
       status: alignmentScore >= 80 ? 'Correct' : 'Needs Adjustment',
       statusType: alignmentScore >= 80 ? 'success' : 'warning'

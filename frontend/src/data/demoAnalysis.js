@@ -479,5 +479,202 @@ export const DEMO_ANALYSIS_PROFILES = {
       'Tuck elbows to 45 degrees to optimize pectoral recruitment and safeguard your shoulders.',
       'Exhale forcefully through pursed lips as you press back up to high plank.'
     ]
+  },
+
+  'sumo-squats': {
+    exerciseId: 'sumo-squats',
+    overallAccuracy: 90,
+    frontAccuracy: 92,
+    backAccuracy: 88,
+    grade: 'Strong Balanced Stance',
+    statusSummary: 'Wide stance and upright torso look solid. Knees stayed aligned over your angled toes with smooth hip control.',
+    repCountDetected: 4,
+    avgTempo: '2.6s rep duration',
+    correctCount: 4,
+    incorrectCount: 0,
+    mistakesCount: 0,
+    comparisonTable: [
+      {
+        bodyPart: 'Wide Stance Knee Tracking',
+        side: 'front',
+        referenceMovement: 'Knees track outward over angled 45° toes',
+        yourMovement: 'Clean outward tracking throughout descent and drive',
+        status: 'Correct',
+        statusType: 'success'
+      },
+      {
+        bodyPart: 'Upright Torso Posture',
+        side: 'front',
+        referenceMovement: 'Chest proud with hips dropping straight down',
+        yourMovement: 'Balanced upright spine angle maintained',
+        status: 'Correct',
+        statusType: 'success'
+      }
+    ],
+    mistakes: [],
+    recommendations: [
+      'Keep pressing through your heels and squeezing glutes at the top.',
+      'Maintain your wide toe angle to keep hips comfortable.'
+    ]
+  },
+
+  'lunges': {
+    exerciseId: 'lunges',
+    overallAccuracy: 87,
+    frontAccuracy: 89,
+    backAccuracy: 85,
+    grade: 'Steady Single-Leg Control',
+    statusSummary: 'Good front knee depth and tall upper-body posture. Keep feet hip-width apart for even smoother balance.',
+    repCountDetected: 4,
+    avgTempo: '2.5s rep duration',
+    correctCount: 3,
+    incorrectCount: 1,
+    mistakesCount: 1,
+    comparisonTable: [
+      {
+        bodyPart: 'Front Knee Flexion Depth',
+        side: 'front',
+        referenceMovement: 'Front knee bends toward 90° without passing toes excessively',
+        yourMovement: 'Reached ~94° depth cleanly',
+        status: 'Correct',
+        statusType: 'success'
+      },
+      {
+        bodyPart: 'Hip Level & Balance',
+        side: 'front',
+        referenceMovement: 'Hips stay level and square forward',
+        yourMovement: 'Minor lateral wobble on step-back transition',
+        status: 'Needs improvement',
+        statusType: 'warning'
+      }
+    ],
+    mistakes: [
+      {
+        id: 'lunge-stance-width',
+        title: 'Narrow Step Alignment',
+        bodyPart: 'Hips & Feet (Front View)',
+        side: 'front',
+        severity: 'Low',
+        whatHappened: 'Feet stepped slightly inline, reducing lateral stability on one repetition.',
+        whyWrong: 'A narrow stance makes balancing harder during single-leg descent.',
+        howToCorrect: 'Step forward along two parallel tracks at hip width.',
+        quickTip: 'Imagine standing on train tracks rather than a tightrope.'
+      }
+    ],
+    recommendations: [
+      'Step out to hip width to keep balance effortless.',
+      'Push through your front heel to stand tall.'
+    ]
+  },
+
+  'calf-raises': {
+    exerciseId: 'calf-raises',
+    overallAccuracy: 92,
+    frontAccuracy: 93,
+    backAccuracy: 90,
+    grade: 'Crisp Ankle Control',
+    statusSummary: 'Smooth, controlled heel raises with straight knees and balanced weight across the balls of your feet.',
+    repCountDetected: 6,
+    avgTempo: '2.0s rep duration',
+    correctCount: 4,
+    incorrectCount: 0,
+    mistakesCount: 0,
+    comparisonTable: [
+      {
+        bodyPart: 'Heel Elevation Height',
+        side: 'front',
+        referenceMovement: 'Full rise onto balls of feet with brief top pause',
+        yourMovement: 'Consistent full heel lift achieved',
+        status: 'Correct',
+        statusType: 'success'
+      },
+      {
+        bodyPart: 'Ankle & Knee Alignment',
+        side: 'front',
+        referenceMovement: 'Ankles stay stacked without rolling outward',
+        yourMovement: 'Steady alignment on every rep',
+        status: 'Correct',
+        statusType: 'success'
+      }
+    ],
+    mistakes: [],
+    recommendations: [
+      'Hold 1 second at peak height to maximize calf activation.',
+      'Lower your heels slowly without bouncing.'
+    ]
+  },
+
+  'knee-raises': {
+    exerciseId: 'knee-raises',
+    overallAccuracy: 89,
+    frontAccuracy: 91,
+    backAccuracy: 87,
+    grade: 'Strong Core Stability',
+    statusSummary: 'Good alternating knee height with a tall upright chest. Core stayed engaged throughout the marching tempo.',
+    repCountDetected: 6,
+    avgTempo: '1.7s rep duration',
+    correctCount: 4,
+    incorrectCount: 0,
+    mistakesCount: 0,
+    comparisonTable: [
+      {
+        bodyPart: 'Knee Lift Height',
+        side: 'front',
+        referenceMovement: 'Knee lifts cleanly toward hip height (~90°)',
+        yourMovement: 'Target hip-level knee drive reached',
+        status: 'Correct',
+        statusType: 'success'
+      },
+      {
+        bodyPart: 'Torso Uprightness',
+        side: 'front',
+        referenceMovement: 'Chest stays upright without leaning back',
+        yourMovement: 'Tall neutral posture maintained',
+        status: 'Correct',
+        statusType: 'success'
+      }
+    ],
+    mistakes: [],
+    recommendations: [
+      'Keep your standing leg tall and core lightly braced.',
+      'Exhale gently as each knee drives upward.'
+    ]
+  },
+
+  'jumping-jacks': {
+    exerciseId: 'jumping-jacks',
+    overallAccuracy: 90,
+    frontAccuracy: 91,
+    backAccuracy: 89,
+    grade: 'Energetic Rhythm',
+    statusSummary: 'Great arm-and-leg timing! Hands swept cleanly overhead while landing lightly on soft knees.',
+    repCountDetected: 8,
+    avgTempo: '1.2s rep duration',
+    correctCount: 4,
+    incorrectCount: 0,
+    mistakesCount: 0,
+    comparisonTable: [
+      {
+        bodyPart: 'Overhead Arm Sweep',
+        side: 'front',
+        referenceMovement: 'Arms sweep smoothly above shoulder/head height',
+        yourMovement: 'Full overhead reach on all reps',
+        status: 'Correct',
+        statusType: 'success'
+      },
+      {
+        bodyPart: 'Soft Landing & Foot Spread',
+        side: 'front',
+        referenceMovement: 'Feet hop wide evenly with soft knee bend',
+        yourMovement: 'Balanced, quiet landings observed',
+        status: 'Correct',
+        statusType: 'success'
+      }
+    ],
+    mistakes: [],
+    recommendations: [
+      'Keep landings light on the balls of your feet.',
+      'Maintain steady rhythmic breathing throughout.'
+    ]
   }
 };

@@ -66,24 +66,24 @@ export function renderSyntheticExerciseFrame(ctx, exerciseId, progress, isUserWi
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
 
-  // Background - Soft studio ivory & mint glow
-  ctx.fillStyle = '#F3F0FF';
+  // Background - Cool athletic studio canvas
+  ctx.fillStyle = '#F4F6FB';
   ctx.fillRect(0, 0, w, h);
 
-  // Gentle studio floor
-  ctx.fillStyle = '#EBF2ED';
+  // Studio floor
+  ctx.fillStyle = '#E2E8F0';
   ctx.fillRect(0, h * 0.76, w, h * 0.24);
 
-  ctx.strokeStyle = '#D8E5DC';
+  ctx.strokeStyle = '#CBD5E1';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(0, h * 0.76);
   ctx.lineTo(w, h * 0.76);
   ctx.stroke();
 
-  // Soft natural ambient light
+  // Ambient light
   const ambient = ctx.createRadialGradient(w / 2, h * 0.4, 20, w / 2, h * 0.4, 280);
-  ambient.addColorStop(0, isUserWithError ? 'rgba(217, 119, 6, 0.08)' : 'rgba(141, 175, 154, 0.18)');
+  ambient.addColorStop(0, isUserWithError ? 'rgba(217, 119, 6, 0.10)' : 'rgba(109, 40, 217, 0.12)');
   ambient.addColorStop(1, 'transparent');
   ctx.fillStyle = ambient;
   ctx.fillRect(0, 0, w, h);
@@ -96,13 +96,23 @@ export function renderSyntheticExerciseFrame(ctx, exerciseId, progress, isUserWi
   ctx.save();
   ctx.translate(w / 2, h / 2);
 
-  const athleteColor = isUserWithError ? '#D97706' : '#2F3159';
-  const jointColor = '#7F00FF';
+  const athleteColor = isUserWithError ? '#D97706' : '#172554';
+  const jointColor = '#6D28D9';
 
-  const isSquat = exerciseId === 'weighted-squats' || exerciseId === 'basic-squats' || exerciseId?.includes('squat');
+  const isSquat = exerciseId === 'weighted-squats' || exerciseId === 'basic-squats' || exerciseId === 'sumo-squats' || exerciseId?.includes('squat');
 
-  if (isSquat) {
+  if (exerciseId === 'sumo-squats') {
+    renderSumoSquatFigure(ctx, depth, isUserWithError, athleteColor, jointColor);
+  } else if (isSquat) {
     renderSquatFigure(ctx, depth, isUserWithError, athleteColor, jointColor, exerciseId === 'weighted-squats');
+  } else if (exerciseId === 'lunges') {
+    renderLungeFigure(ctx, depth, isUserWithError, athleteColor, jointColor);
+  } else if (exerciseId === 'calf-raises') {
+    renderCalfRaiseFigure(ctx, depth, isUserWithError, athleteColor, jointColor);
+  } else if (exerciseId === 'knee-raises') {
+    renderKneeRaiseFigure(ctx, depth, isUserWithError, athleteColor, jointColor);
+  } else if (exerciseId === 'jumping-jacks') {
+    renderJumpingJackFigure(ctx, depth, isUserWithError, athleteColor, jointColor);
   } else if (exerciseId === 'upright-dumbbell-row') {
     renderUprightRowFigure(ctx, depth, isUserWithError, athleteColor, jointColor);
   } else if (exerciseId === 'forward-dumbbell-row') {
@@ -118,20 +128,20 @@ export function renderSyntheticExerciseFrame(ctx, exerciseId, progress, isUserWi
   // Top Watermark Pill Badge
   ctx.save();
   ctx.fillStyle = '#FFFFFF';
-  ctx.strokeStyle = '#E2D9F3';
+  ctx.strokeStyle = '#DCE3F0';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.roundRect(16, 16, isUserWithError ? 175 : 185, 26, 8);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = isUserWithError ? '#D97706' : '#16A34A';
+  ctx.fillStyle = isUserWithError ? '#D97706' : '#6D28D9';
   ctx.beginPath();
   ctx.arc(28, 29, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = '#2F3159';
+  ctx.fillStyle = '#172554';
   ctx.fillText(isUserWithError ? 'Athlete Session Clip' : 'Gold Standard Movement', 38, 33);
   ctx.restore();
 }
@@ -159,7 +169,7 @@ function renderSquatFigure(ctx, depth, isError, color, jointColor, hasWeights = 
 
   if (hasWeights) {
     // Dumbbells at shoulders
-    ctx.fillStyle = '#696C92';
+    ctx.fillStyle = '#475569';
     ctx.fillRect(-35, hipY - 65, 12, 22);
     ctx.fillRect(23, hipY - 65, 12, 22);
   } else {
@@ -237,7 +247,7 @@ function renderUprightRowFigure(ctx, depth, isError, color, jointColor) {
   ctx.stroke();
 
   // Dumbbells
-  ctx.fillStyle = '#696C92';
+  ctx.fillStyle = '#475569';
   ctx.fillRect(-22, handY - 6, 14, 12);
   ctx.fillRect(8, handY - 6, 14, 12);
 
@@ -285,7 +295,7 @@ function renderBentRowFigure(ctx, depth, isError, color, jointColor) {
   ctx.stroke();
 
   // Dumbbell
-  ctx.fillStyle = '#696C92';
+  ctx.fillStyle = '#475569';
   ctx.fillRect(-22, handY - 8, 16, 16);
 
   // Legs
@@ -339,7 +349,7 @@ function renderSingleRowFigure(ctx, depth, isError, color, jointColor) {
   ctx.stroke();
 
   // Dumbbell
-  ctx.fillStyle = '#696C92';
+  ctx.fillStyle = '#475569';
   ctx.fillRect(-12, handY - 6, 16, 14);
 
   // Kneeling leg
@@ -403,11 +413,221 @@ function renderPushupFigure(ctx, depth, isError, color, jointColor) {
   ctx.stroke();
 
   // Hands on floor
-  ctx.fillStyle = '#696C92';
+  ctx.fillStyle = '#475569';
   ctx.fillRect(handX - 6, floorY - 3, 14, 6);
 
   // Toes on floor
   ctx.fillRect(feetX - 4, floorY - 3, 10, 6);
+}
+
+function renderSumoSquatFigure(ctx, depth, isError, color, jointColor) {
+  const hipY = -20 + depth * 52;
+  const kneeY = 40 + depth * 12;
+  const footY = 110;
+  const kneeSpread = isError ? 52 - depth * 22 : 66 + depth * 8;
+
+  ctx.fillStyle = jointColor;
+  ctx.beginPath();
+  ctx.arc(0, hipY - 75, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, hipY - 60);
+  ctx.lineTo(0, hipY);
+  ctx.stroke();
+
+  // Hands clasped at chest
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(-16, hipY - 48);
+  ctx.lineTo(0, hipY - 32);
+  ctx.lineTo(16, hipY - 48);
+  ctx.stroke();
+
+  // Wide Sumo Legs
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(-15, hipY);
+  ctx.lineTo(-kneeSpread, kneeY);
+  ctx.lineTo(-68, footY);
+  ctx.moveTo(15, hipY);
+  ctx.lineTo(kneeSpread, kneeY);
+  ctx.lineTo(68, footY);
+  ctx.stroke();
+
+  // Out-turned feet
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-82, footY);
+  ctx.lineTo(-58, footY);
+  ctx.moveTo(58, footY);
+  ctx.lineTo(82, footY);
+  ctx.stroke();
+}
+
+function renderLungeFigure(ctx, depth, isError, color, jointColor) {
+  const hipY = -12 + depth * 36;
+  const footY = 110;
+  const torsoTilt = isError ? depth * 12 : 0;
+
+  ctx.fillStyle = jointColor;
+  ctx.beginPath();
+  ctx.arc(torsoTilt, hipY - 75, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(torsoTilt, hipY - 60);
+  ctx.lineTo(0, hipY);
+  ctx.stroke();
+
+  // Arms on hips
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(torsoTilt - 10, hipY - 45);
+  ctx.lineTo(-22, hipY - 22);
+  ctx.lineTo(-10, hipY - 5);
+  ctx.moveTo(torsoTilt + 10, hipY - 45);
+  ctx.lineTo(22, hipY - 22);
+  ctx.lineTo(10, hipY - 5);
+  ctx.stroke();
+
+  // Front & back legs
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  // Front leg
+  ctx.moveTo(-10, hipY);
+  ctx.lineTo(-35 - depth * 12, 42 + depth * 10);
+  ctx.lineTo(-40 - depth * 10, footY);
+  // Back leg
+  ctx.moveTo(10, hipY);
+  ctx.lineTo(28 + depth * 12, 46 + depth * 32);
+  ctx.lineTo(52 + depth * 12, footY - depth * 8);
+  ctx.stroke();
+}
+
+function renderCalfRaiseFigure(ctx, depth, isError, color, jointColor) {
+  const lift = depth * 22;
+  const footY = 110;
+
+  ctx.fillStyle = jointColor;
+  ctx.beginPath();
+  ctx.arc(0, -96 - lift, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -80 - lift);
+  ctx.lineTo(0, -10 - lift);
+  ctx.stroke();
+
+  // Arms at sides
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(-16, -68 - lift);
+  ctx.lineTo(-26, -20 - lift);
+  ctx.moveTo(16, -68 - lift);
+  ctx.lineTo(26, -20 - lift);
+  ctx.stroke();
+
+  // Straight legs rising on toes
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(-12, -10 - lift);
+  ctx.lineTo(-14, 52 - lift);
+  ctx.lineTo(-14, footY - lift);
+  ctx.lineTo(-24, footY);
+  ctx.moveTo(12, -10 - lift);
+  ctx.lineTo(14, 52 - lift);
+  ctx.lineTo(14, footY - lift);
+  ctx.lineTo(24, footY);
+  ctx.stroke();
+}
+
+function renderKneeRaiseFigure(ctx, depth, isError, color, jointColor) {
+  const footY = 110;
+  const kneeLiftY = 48 - depth * 52;
+
+  ctx.fillStyle = jointColor;
+  ctx.beginPath();
+  ctx.arc(0, -94, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -78);
+  ctx.lineTo(0, -8);
+  ctx.stroke();
+
+  // Hands at waist target
+  ctx.lineWidth = 6.5;
+  ctx.beginPath();
+  ctx.moveTo(-16, -66);
+  ctx.lineTo(-24, -36);
+  ctx.lineTo(-12, -24);
+  ctx.moveTo(16, -66);
+  ctx.lineTo(24, -36);
+  ctx.lineTo(12, -24);
+  ctx.stroke();
+
+  // Standing left leg + raised right knee
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(-12, -8);
+  ctx.lineTo(-14, 52);
+  ctx.lineTo(-14, footY);
+  ctx.moveTo(12, -8);
+  ctx.lineTo(30, kneeLiftY);
+  ctx.lineTo(30, kneeLiftY + 52);
+  ctx.stroke();
+}
+
+function renderJumpingJackFigure(ctx, depth, isError, color, jointColor) {
+  const jump = depth * 12;
+  const legSpread = 16 + depth * 38;
+  const armEndX = 24 + depth * 28;
+  const armEndY = -12 - depth * 105;
+  const footY = 110 - jump;
+
+  ctx.fillStyle = jointColor;
+  ctx.beginPath();
+  ctx.arc(0, -92 - jump, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -76 - jump);
+  ctx.lineTo(0, -8 - jump);
+  ctx.stroke();
+
+  // Sweeping arms
+  ctx.lineWidth = 7.5;
+  ctx.beginPath();
+  ctx.moveTo(-15, -66 - jump);
+  ctx.lineTo(-armEndX, armEndY);
+  ctx.moveTo(15, -66 - jump);
+  ctx.lineTo(armEndX, armEndY);
+  ctx.stroke();
+
+  // Jumping legs
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(-12, -8 - jump);
+  ctx.lineTo(-legSpread, footY);
+  ctx.moveTo(12, -8 - jump);
+  ctx.lineTo(legSpread, footY);
+  ctx.stroke();
 }
 
 export const SAMPLE_WORKOUT_PRESETS = [

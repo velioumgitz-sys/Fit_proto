@@ -100,8 +100,8 @@ const VideoPlayer = forwardRef(function VideoPlayer({
         }
 
         drawSkeletonOnCanvas(ctx, landmarksToDraw, {
-          accentColor: accentColor || '#7F00FF',
-          dangerColor: '#DC2626',
+          accentColor: accentColor || '#6D28D9',
+          dangerColor: '#B91C1C',
           warningColor: '#D97706',
           highlightedJoints: highlightedJoints,
           exerciseId: exerciseId,
@@ -187,30 +187,30 @@ const VideoPlayer = forwardRef(function VideoPlayer({
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-[#FFFFFF] border border-[#E2D9F3] shadow-sm group flex flex-col">
+    <div className="relative rounded-2xl overflow-hidden bg-[#FFFFFF] border border-[#DCE3F0] shadow-sm group flex flex-col">
       {/* Top Header */}
-      <div className="px-4 py-3 border-b border-[#E2D9F3] flex items-center justify-between bg-[#FFFFFF] z-20">
+      <div className="px-4 py-3 border-b border-[#DCE3F0] flex items-center justify-between bg-[#FFFFFF] z-20">
         <div className="flex items-center gap-2">
-          <Activity className="w-4 h-4 text-[#7F00FF]" />
-          <span className="text-xs font-semibold text-[#2F3159] tracking-wide">{title}</span>
+          <Activity className="w-4 h-4 text-[#6D28D9]" />
+          <span className="text-xs font-semibold text-[#172554] tracking-wide">{title}</span>
         </div>
 
         {/* Status Badges */}
         <div className="flex items-center gap-2">
           {watermarkBadge && (
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-[#EDE9FE] text-[#2F3159]">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-[#EDE9FE] text-[#172554]">
               {watermarkBadge}
             </span>
           )}
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-[#E5F0F5] text-[#2F3159] flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#7F00FF]" />
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-[#E5F0F5] text-[#172554] flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#6D28D9]" />
             {engineMode === 'LIVE' ? 'MediaPipe Live' : 'AI Pose Guide'}
           </span>
         </div>
       </div>
 
       {/* Main Video Viewport with Canvas Overlay */}
-      <div className="relative aspect-video w-full bg-[#F3F0FF] flex items-center justify-center overflow-hidden">
+      <div className="relative aspect-video w-full bg-[#F4F6FB] flex items-center justify-center overflow-hidden">
         <video
           ref={videoRef}
           src={src}
@@ -233,7 +233,7 @@ const VideoPlayer = forwardRef(function VideoPlayer({
         {!isPlaying && (
           <button
             onClick={togglePlay}
-            className="absolute z-20 w-14 h-14 rounded-full bg-[#7F00FF] hover:bg-[#6E00DE] text-white flex items-center justify-center shadow-lg hover:scale-105 transition-all"
+            className="absolute z-20 w-14 h-14 rounded-full bg-[#6D28D9] hover:bg-[#5B21B6] text-white flex items-center justify-center shadow-lg hover:scale-105 transition-all"
             aria-label="Play video"
           >
             <Play className="w-6 h-6 fill-white ml-0.5" />
@@ -242,11 +242,11 @@ const VideoPlayer = forwardRef(function VideoPlayer({
       </div>
 
       {/* Control Toolbar */}
-      <div className="p-3 bg-[#FFFFFF] border-t border-[#E2D9F3] flex flex-col gap-2 z-20">
+      <div className="p-3 bg-[#FFFFFF] border-t border-[#DCE3F0] flex flex-col gap-2 z-20">
         
         {/* Scrubber */}
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-[#696C92] w-9 text-right">
+          <span className="text-[11px] font-mono text-[#475569] w-9 text-right">
             {formatTime(currentTime)}
           </span>
           <input
@@ -256,9 +256,9 @@ const VideoPlayer = forwardRef(function VideoPlayer({
             step="0.05"
             value={currentTime}
             onChange={handleSeek}
-            className="flex-1 h-1.5 bg-[#E2D9F3] rounded-lg appearance-none cursor-pointer accent-[#7F00FF]"
+            className="flex-1 h-1.5 bg-[#DCE3F0] rounded-lg appearance-none cursor-pointer accent-[#6D28D9]"
           />
-          <span className="text-[11px] font-mono text-[#696C92] w-9">
+          <span className="text-[11px] font-mono text-[#475569] w-9">
             {formatTime(duration)}
           </span>
         </div>
@@ -268,7 +268,7 @@ const VideoPlayer = forwardRef(function VideoPlayer({
           <div className="flex items-center gap-1.5">
             <button
               onClick={togglePlay}
-              className="p-1.5 rounded-lg bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] transition-colors"
+              className="p-1.5 rounded-lg bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] transition-colors"
               title={isPlaying ? "Pause" : "Play"}
             >
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
@@ -276,22 +276,22 @@ const VideoPlayer = forwardRef(function VideoPlayer({
 
             <button
               onClick={handleRestart}
-              className="p-1.5 rounded-lg bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] transition-colors"
+              className="p-1.5 rounded-lg bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] transition-colors"
               title="Replay from start"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
 
             {/* Slow Motion Controls */}
-            <div className="flex items-center gap-1 ml-2 bg-[#F3F0FF] p-0.5 rounded-lg border border-[#E2D9F3]">
+            <div className="flex items-center gap-1 ml-2 bg-[#F4F6FB] p-0.5 rounded-lg border border-[#DCE3F0]">
               {[0.5, 0.75, 1.0].map((rate) => (
                 <button
                   key={rate}
                   onClick={() => handleSpeedChange(rate)}
                   className={`px-2 py-0.5 text-[10px] font-semibold rounded ${
                     playbackRate === rate
-                      ? 'bg-[#7F00FF] text-white'
-                      : 'text-[#696C92] hover:text-[#2F3159]'
+                      ? 'bg-[#6D28D9] text-white'
+                      : 'text-[#475569] hover:text-[#172554]'
                   }`}
                 >
                   {rate}x
@@ -305,8 +305,8 @@ const VideoPlayer = forwardRef(function VideoPlayer({
               onClick={() => setShowSkeleton(!showSkeleton)}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
                 showSkeleton
-                  ? 'bg-[#EDE9FE] border-[#7F00FF] text-[#2F3159]'
-                  : 'bg-[#F3F0FF] border-[#E2D9F3] text-[#696C92]'
+                  ? 'bg-[#EDE9FE] border-[#6D28D9] text-[#172554]'
+                  : 'bg-[#F4F6FB] border-[#DCE3F0] text-[#475569]'
               }`}
               title="Toggle AI Pose Skeleton"
             >
@@ -316,7 +316,7 @@ const VideoPlayer = forwardRef(function VideoPlayer({
 
             <button
               onClick={() => setIsMuted(!isMuted)}
-              className="p-1.5 rounded-lg bg-[#F3F0FF] hover:bg-[#EDE9FE] text-[#2F3159] transition-colors"
+              className="p-1.5 rounded-lg bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] transition-colors"
               title={isMuted ? "Unmute" : "Mute"}
             >
               {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}

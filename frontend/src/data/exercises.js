@@ -1,5 +1,5 @@
 // FormFit Exercise Knowledge Base and Curated Demonstration Data
-// Focused strictly on the core movements: Basic Squats and Standard Pushups
+// Beginner-friendly bodyweight movements tracked privately on-device
 
 export const EXERCISES = [
   {
@@ -36,7 +36,8 @@ export const EXERCISES = [
       hipFlexionAngle: { ideal: 85, min: 75, max: 95, unit: '°' },
       torsoInclinationAngle: { ideal: 70, min: 60, max: 80, unit: '°' }
     },
-    accentColor: '#10b981'
+    accentColor: '#6D28D9',
+    pillarLabel: 'AMBITION'
   },
   {
     id: 'pushups',
@@ -73,7 +74,178 @@ export const EXERCISES = [
       elbowFlareAngle: { ideal: 45, min: 35, max: 55, unit: '°' },
       torsoPlankAlignment: { ideal: 180, min: 172, max: 180, unit: '°' }
     },
-    accentColor: '#3b82f6'
+    accentColor: '#172554',
+    pillarLabel: 'DISCIPLINE'
+  },
+  {
+    id: 'sumo-squats',
+    name: 'Wide Sumo Squats',
+    category: 'Legs & Lower Body',
+    difficulty: 'Beginner',
+    targetMuscles: ['Inner Thighs (Adductors)', 'Glutes', 'Quadriceps', 'Core'],
+    repRange: '10 - 15 Reps',
+    tempo: '2-1-2 (Wide stance, upright chest)',
+    shortDescription: 'An easy, hip-friendly squat variation with a wider stance and angled toes that builds glute and inner-thigh strength with less ankle stress.',
+    instructions: {
+      startingPosition: 'Stand with feet wider than shoulder-width apart and turn your toes outward at roughly a 45-degree angle.',
+      bodyPosture: 'Keep your torso upright, chest lifted, and core gently braced with shoulders relaxed away from your ears.',
+      handPositioning: 'Clasp hands lightly in front of your chest or rest hands on your hips for steady balance.',
+      movementDirection: 'Bend your knees outward over your toes and lower your hips straight down until thighs approach parallel, then press evenly through your heels back up.',
+      breathing: 'Inhale slowly on the way down; exhale smoothly as you press back to standing.',
+      commonMistakes: [
+        'Allowing knees to collapse inward toward the center',
+        'Leaning the torso too far forward instead of dropping straight down',
+        'Shifting weight onto the inner edges of your feet'
+      ]
+    },
+    keyMovementPoints: [
+      'Take a comfortable wide stance with toes pointed out at 35°–45°.',
+      'Track your knees directly in line with your angled toes.',
+      'Keep your torso tall and drop hips straight down.',
+      'Press firmly through your heels and squeeze glutes at the top.'
+    ],
+    biomechanicalAngles: {
+      kneeFlexionAtDepth: { ideal: 95, min: 80, max: 110, unit: '°' },
+      stanceWidthRatio: { ideal: 1.5, min: 1.3, max: 1.8, unit: 'x' }
+    },
+    accentColor: '#B91C1C',
+    pillarLabel: 'SELF-BELIEF'
+  },
+  {
+    id: 'lunges',
+    name: 'Forward Lunges',
+    category: 'Legs & Lower Body',
+    difficulty: 'Beginner',
+    targetMuscles: ['Quadriceps', 'Glutes', 'Hamstrings', 'Core & Balance'],
+    repRange: '10 - 12 Reps',
+    tempo: '2-1-2 (Controlled step, upright drive)',
+    shortDescription: 'A straightforward single-leg movement that improves lower-body strength, hip stability, and everyday walking or running balance.',
+    instructions: {
+      startingPosition: 'Stand upright with feet hip-width apart, eyes looking forward, and hands on your hips or clasped at chest level.',
+      bodyPosture: 'Maintain a tall spine without leaning excessively forward or arching your lower back.',
+      handPositioning: 'Rest hands lightly on your hips or hold them together in front of your sternum for balance.',
+      movementDirection: 'Take a natural step forward and bend both knees until your front thigh is near parallel to the floor (~90°). Push firmly through your front heel to return to standing.',
+      breathing: 'Inhale as you step and lower into the lunge; exhale as you drive back to the start position.',
+      commonMistakes: [
+        'Letting the front knee drift inward across the midline',
+        'Stepping too narrow (tightrope stance) which hurts balance',
+        'Dropping the chest forward over the front thigh'
+      ]
+    },
+    keyMovementPoints: [
+      'Keep feet hip-width apart (like train tracks, not a tightrope).',
+      'Lower straight down until both knees bend close to 90°.',
+      'Keep your front heel planted flat on the floor.',
+      'Push back smoothly to tall standing posture between steps.'
+    ],
+    biomechanicalAngles: {
+      frontKneeAngle: { ideal: 90, min: 80, max: 105, unit: '°' },
+      torsoAlignment: { ideal: 175, min: 165, max: 180, unit: '°' }
+    },
+    accentColor: '#D97706',
+    pillarLabel: 'HARD WORK'
+  },
+  {
+    id: 'calf-raises',
+    name: 'Standing Calf Raises',
+    category: 'Legs & Lower Body',
+    difficulty: 'Beginner',
+    targetMuscles: ['Gastrocnemius (Calves)', 'Soleus', 'Ankle Stabilizers'],
+    repRange: '15 - 20 Reps',
+    tempo: '1-1-2 (Crisp rise, slow lower)',
+    shortDescription: 'One of the easiest standing exercises to warm up your lower legs, strengthen your ankles, and improve everyday balance.',
+    instructions: {
+      startingPosition: 'Stand tall with feet hip-width apart, knees straight (not locked stiff), and weight balanced evenly across the balls of your feet.',
+      bodyPosture: 'Keep your torso upright, hips level, and gaze forward without swaying backward.',
+      handPositioning: 'Place hands on your hips, at your sides, or lightly touch a chair/wall nearby if you want extra balance.',
+      movementDirection: 'Press smoothly through the balls of your feet to lift both heels as high as possible, pause briefly at the top, and lower heels with control.',
+      breathing: 'Exhale as you rise onto your toes; inhale slowly as you lower your heels back down.',
+      commonMistakes: [
+        'Bouncing quickly at the bottom instead of controlling the descent',
+        'Rolling ankles outward onto the pinky toes',
+        'Bending knees to cheat the upward lift'
+      ]
+    },
+    keyMovementPoints: [
+      'Keep knees straight and torso tall throughout every repetition.',
+      'Press evenly through your big toe and second toe as heels rise.',
+      'Pause for a brief beat at the highest point of the raise.',
+      'Lower your heels smoothly all the way to the floor.'
+    ],
+    biomechanicalAngles: {
+      anklePlantarflexion: { ideal: 135, min: 120, max: 150, unit: '°' },
+      kneeAlignment: { ideal: 175, min: 165, max: 180, unit: '°' }
+    },
+    accentColor: '#6D28D9',
+    pillarLabel: 'AMBITION'
+  },
+  {
+    id: 'knee-raises',
+    name: 'Standing Knee Raises',
+    category: 'Core & Balance',
+    difficulty: 'Beginner',
+    targetMuscles: ['Lower Abdominals', 'Hip Flexors', 'Core Stabilizers', 'Glutes'],
+    repRange: '12 - 16 Reps',
+    tempo: '1-1-1 (Steady march, tall core)',
+    shortDescription: 'A gentle, low-impact standing march that engages your lower core and hip flexors while keeping your back completely supported.',
+    instructions: {
+      startingPosition: 'Stand upright with feet hip-width apart, shoulders relaxed, and core lightly braced.',
+      bodyPosture: 'Stay tall like a string is pulling the crown of your head upward—avoid rounding your back to meet your knee.',
+      handPositioning: 'Place hands at waist height in front of you as a gentle target, or keep them on your hips.',
+      movementDirection: 'Lift one knee upward toward hip height while keeping your standing leg steady and torso upright, then lower smoothly and alternate sides.',
+      breathing: 'Exhale gently as you drive each knee up; inhale as your foot returns to the floor.',
+      commonMistakes: [
+        'Curling the chest or shoulders forward as the knee lifts',
+        'Leaning backward to lift the leg higher',
+        'Dropping the lifted foot quickly without control'
+      ]
+    },
+    keyMovementPoints: [
+      'Bring your knee up toward hip level without rounding your spine.',
+      'Keep your standing leg strong and grounded.',
+      'Engage your lower abs as you initiate each lift.',
+      'Move smoothly in an alternating rhythm.'
+    ],
+    biomechanicalAngles: {
+      kneeLiftHeight: { ideal: 90, min: 75, max: 105, unit: '°' },
+      torsoPosture: { ideal: 178, min: 168, max: 180, unit: '°' }
+    },
+    accentColor: '#B91C1C',
+    pillarLabel: 'SELF-BELIEF'
+  },
+  {
+    id: 'jumping-jacks',
+    name: 'Jumping Jacks',
+    category: 'Full Body & Cardio',
+    difficulty: 'Beginner',
+    targetMuscles: ['Shoulders & Deltoids', 'Calves & Quads', 'Core', 'Cardiovascular System'],
+    repRange: '15 - 25 Reps',
+    tempo: '1-0-1 (Light, rhythmic pace)',
+    shortDescription: 'A classic, energizing full-body warm-up and cardio movement that coordinates your arms and legs in one smooth rhythm.',
+    instructions: {
+      startingPosition: 'Stand upright with feet together and arms resting comfortably down at your sides.',
+      bodyPosture: 'Keep your chest open, core lightly braced, and knees soft to absorb each landing gently.',
+      handPositioning: 'Sweep arms outward and overhead in a wide arc until hands nearly meet above your head, then return smoothly to your sides.',
+      movementDirection: 'Simultaneously hop feet out slightly wider than shoulder-width while raising arms overhead, then hop feet back together as arms lower.',
+      breathing: 'Keep a steady, natural rhythmic breath—inhale as arms open upward, exhale as you return to start.',
+      commonMistakes: [
+        'Landing heavily with locked knees instead of soft, springy ankles',
+        'Cutting arm range short before hands reach above shoulder level',
+        'Shrugging shoulders up into the ears at the top'
+      ]
+    },
+    keyMovementPoints: [
+      'Move arms and legs together in one synchronized rhythm.',
+      'Sweep arms cleanly overhead with elbows soft.',
+      'Land lightly on the balls of your feet with slightly bent knees.',
+      'Return fully to standing with arms at your sides between reps.'
+    ],
+    biomechanicalAngles: {
+      shoulderElevation: { ideal: 165, min: 145, max: 180, unit: '°' },
+      landingKneeSoftness: { ideal: 165, min: 155, max: 175, unit: '°' }
+    },
+    accentColor: '#D97706',
+    pillarLabel: 'HARD WORK'
   }
 ];
 

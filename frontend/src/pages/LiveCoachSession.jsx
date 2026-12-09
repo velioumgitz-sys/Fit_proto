@@ -212,7 +212,7 @@ export default function LiveCoachSession({
   const wsParamInline = encodeURIComponent(dualCameraClient.url || '');
   const joinUrlInline = typeof window !== 'undefined'
     ? `${window.location.origin}${window.location.pathname}?join=${dualCameraSessionId}&ws=${wsParamInline}`
-    : `https://mdhanushraju.github.io/gym/?join=${dualCameraSessionId}`;
+    : `https://velioumgitz-sys.github.io/Fit_proto/?join=${dualCameraSessionId}`;
 
   useEffect(() => {
     if (dualCameraSessionId) {

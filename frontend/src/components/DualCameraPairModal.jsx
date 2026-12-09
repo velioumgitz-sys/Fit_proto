@@ -35,7 +35,7 @@ export default function DualCameraPairModal({
   const activeSession = sessionId || 'FF-SYNC';
   const joinUrl = typeof window !== 'undefined'
     ? `${window.location.origin}${window.location.pathname}?join=${activeSession}&ws=${wsParam}`
-    : `https://mdhanushraju.github.io/gym/?join=${activeSession}`;
+    : `https://velioumgitz-sys.github.io/Fit_proto/?join=${activeSession}`;
 
   useEffect(() => {
     if (activeSession) {

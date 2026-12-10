@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  ArrowRight, ShieldCheck, Sparkles, ChevronRight,
-  Activity, Flame, Target, Play, Cpu, Smartphone, Award, Zap
+  ArrowRight, ChevronRight,
+  Activity, Flame, Play
 } from 'lucide-react';
 import { EXERCISES } from '../data/exercises';
 import { generateKinematicLandmarks } from '../utils/poseDetection';
@@ -370,120 +370,9 @@ export default function Welcome({
       </div>
 
       {/* ===================================================================== */}
-      {/* BENTO CAPABILITIES & WORKFLOW GRID                                    */}
-      {/* ===================================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 w-full">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#B91C1C]">
-              Why FormFit Studio
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-[#172554] mt-1">
-              Built Like a Personal Movement Coach
-            </h2>
-          </div>
-          <p className="text-sm text-[#475569] max-w-md">
-            Designed to keep beginners safe, motivated, and consistent without wearables or complicated setup.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-
-          {/* Bento Tile 1 (Wide Dark Card - Discipline) */}
-          <div className="md:col-span-7 bento-dark p-7 text-white flex flex-col justify-between relative overflow-hidden group">
-            <div className="absolute right-0 top-0 w-56 h-56 rounded-full bg-[#6D28D9]/20 blur-3xl pointer-events-none group-hover:scale-125 transition-transform duration-700" />
-            <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#6D28D9] text-white text-[10px] font-black tracking-wider uppercase mb-4">
-                <Cpu className="w-3 h-3" />
-                Live Computer Vision
-              </span>
-              <h3 className="text-2xl font-extrabold text-white mb-2">
-                Real-Time Rep Counting & Form Scoring
-              </h3>
-              <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed max-w-lg">
-                Every repetition is tracked across start, peak depth, and return phases—scoring your balance out of 100% and calling out knee tracking, spine alignment, or range of motion in real time.
-              </p>
-            </div>
-            <div className="mt-6 pt-4 border-t border-white/10 flex flex-wrap items-center gap-3 text-xs text-[#E2E8F0]">
-              <span className="px-3 py-1 rounded-full bg-white/10 font-semibold">Instant Audio Cues</span>
-              <span className="px-3 py-1 rounded-full bg-white/10 font-semibold">Live Depth Meter</span>
-              <span className="px-3 py-1 rounded-full bg-white/10 font-semibold">Per-Rep Ledger</span>
-            </div>
-          </div>
-
-          {/* Bento Tile 2 (Ambition Light Card) */}
-          <div className="md:col-span-5 calm-card p-7 flex flex-col justify-between relative overflow-hidden group">
-            <div className="h-1.5 w-full bg-[#B91C1C] absolute top-0 left-0" />
-            <div>
-              <div className="w-11 h-11 rounded-2xl bg-[#FEE2E2] text-[#B91C1C] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-extrabold text-[#172554] mb-2">
-                100% On-Device Privacy
-              </h3>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                Your camera stream stays inside your browser memory using local WebAssembly pose detection. Zero videos are uploaded or stored on external servers.
-              </p>
-            </div>
-            <div className="mt-5 text-xs font-bold text-[#B91C1C] flex items-center gap-1.5">
-              <span>Zero Cloud Storage • Works Locally</span>
-            </div>
-          </div>
-
-          {/* Bento Tile 3 (Hard Work Amber Card) */}
-          <div className="md:col-span-5 calm-card p-7 flex flex-col justify-between relative overflow-hidden group">
-            <div className="h-1.5 w-full bg-[#D97706] absolute top-0 left-0" />
-            <div>
-              <div className="w-11 h-11 rounded-2xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300">
-                <Smartphone className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-extrabold text-[#172554] mb-2">
-                Live Webcam, Video Upload, or 2nd Cam
-              </h3>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                Train live with your laptop/phone webcam, upload a recorded clip for side-by-side comparison, or pair a second phone via QR code for back-view spine checks.
-              </p>
-            </div>
-            <div className="mt-5 text-xs font-bold text-[#D97706]">
-              <span>Flexible Multi-Angle Setup</span>
-            </div>
-          </div>
-
-          {/* Bento Tile 4 (Purple Accent Card) */}
-          <div className="md:col-span-7 rounded-3xl p-7 text-white bg-gradient-to-br from-[#6D28D9] via-[#5B21B6] to-[#172554] shadow-xl flex flex-col justify-between relative overflow-hidden group">
-            <div className="absolute -right-8 -bottom-8 w-44 h-44 rounded-full bg-[#D97706]/25 blur-2xl pointer-events-none" />
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="px-3 py-1 rounded-full bg-white/15 text-white text-[10px] font-black tracking-wider uppercase">
-                  Beginner Ready
-                </span>
-                <Zap className="w-5 h-5 text-[#FCD34D] group-hover:rotate-12 transition-transform" />
-              </div>
-              <h3 className="text-2xl font-extrabold text-white mb-2">
-                {EXERCISES.length} Simple Exercises, Ready in One Click
-              </h3>
-              <p className="text-xs sm:text-sm text-white/85 leading-relaxed max-w-lg">
-                From Basic & Wide Sumo Squats to Forward Lunges, Standing Calf Raises, Standing Knee Raises, Jumping Jacks, and Pushups—start with zero equipment.
-              </p>
-            </div>
-            <div className="mt-6">
-              <button
-                onClick={onExploreExercises}
-                className="px-6 py-3 rounded-full bg-white text-[#172554] hover:bg-[#FEF3C7] font-extrabold text-xs inline-flex items-center gap-2 shadow-md transition-all hover:scale-[1.03]"
-              >
-                <span>Open Movement Library</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* ===================================================================== */}
       {/* QUICK-LAUNCH 7 EXERCISES GALLERY                                      */}
       {/* ===================================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 w-full">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 w-full">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#6D28D9]">

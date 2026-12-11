@@ -90,13 +90,18 @@ Keep the tone encouraging, calm, and professional.`;
 export default defineConfig({
   base: process.env.NODE_ENV === 'production' ? '/Fit_proto/' : '/',
   plugins: [react(), openAiCoachPlugin()],
-  base: '/Fit_proto/',
   build: {
     outDir: '../dist',
     emptyOutDir: true
   },
   server: {
     port: 5173,
-    host: true
+    host: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3001',
+        changeOrigin: true
+      }
+    }
   }
 });

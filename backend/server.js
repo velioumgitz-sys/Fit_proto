@@ -1,5 +1,7 @@
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
+import { createDatabase } from './db.js';
+import { createApiHandler } from './routes.js';
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
 const MAX_MESSAGE_SIZE = 256 * 1024; // 256 KB safety limit
@@ -69,8 +71,16 @@ export function safeSend(ws, payload) {
 /**
  * Create and configure HTTP + WebSocket server
  */
-export function createDualCameraServer() {
-  const server = http.createServer((req, res) => {
+export function createDualCameraServer(options = {}) {
+  const db = options.db || createDatabase(options.dbPath);
+  const handleApiRequest = createApiHandler(db);
+
+  const server = http.createServer(async (req, res) => {
+    if (req.url && req.url.startsWith('/api/')) {
+      const handled = await handleApiRequest(req, res);
+      if (handled) return;
+    }
+
     // Healthcheck endpoint
     if (req.url === '/health' || req.url === '/') {
       res.writeHead(200, {
@@ -79,7 +89,7 @@ export function createDualCameraServer() {
       });
       res.end(JSON.stringify({
         status: 'ok',
-        service: 'FormFit Dual Camera Relay Service',
+        service: 'FormFit AI Personal Fitness Platform & Dual Camera Relay',
         activeSessions: sessions.size,
         timestamp: Date.now()
       }));
@@ -88,6 +98,12 @@ export function createDualCameraServer() {
 
     res.writeHead(404);
     res.end('Not Found');
+  });
+
+  server.on('close', () => {
+    try {
+      if (!options.db) db.close();
+    } catch {}
   });
 
   const wss = new WebSocketServer({
@@ -160,7 +176,7 @@ export function createDualCameraServer() {
     clearInterval(heartbeatInterval);
   });
 
-  return { server, wss, sessions };
+  return { server, wss, sessions, db };
 }
 
 /**

@@ -1,457 +1,667 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  ArrowRight, ChevronRight,
-  Activity, Flame, Play
+  ArrowRight, ChevronRight, Play, Eye, EyeOff, Check,
+  User, AlertCircle, CheckCircle2
 } from 'lucide-react';
-import { EXERCISES } from '../data/exercises';
-import { generateKinematicLandmarks } from '../utils/poseDetection';
-import { drawSkeletonOnCanvas } from '../utils/skeletonRenderer';
-
-const PILLARS = [
-  {
-    id: 'ambition',
-    name: 'AMBITION',
-    subtitle: 'Aim higher every week',
-    description: 'Set clear daily rep intentions and unlock progressive posture mastery across 7 foundational movements.',
-    bg: '#6D28D9',
-    glow: 'rgba(109, 40, 217, 0.45)',
-    badge: '01'
-  },
-  {
-    id: 'self-belief',
-    name: 'SELF-BELIEF',
-    subtitle: 'Trust your technique',
-    description: 'Real-time biomechanical cues validate what you do right and gently correct alignment before bad habits form.',
-    bg: '#B91C1C',
-    glow: 'rgba(185, 28, 28, 0.45)',
-    badge: '02'
-  },
-  {
-    id: 'hard-work',
-    name: 'HARD WORK',
-    subtitle: 'Own every repetition',
-    description: 'Every full repetition counts with instant depth telemetry, tempo tracking, and per-rep quality scoring.',
-    bg: '#D97706',
-    glow: 'rgba(217, 119, 6, 0.45)',
-    badge: '03'
-  },
-  {
-    id: 'discipline',
-    name: 'DISCIPLINE',
-    subtitle: 'Consistency over intensity',
-    description: 'Zero setup friction. Open your browser anywhere, practice privately on-device, and build lasting streaks.',
-    bg: '#172554',
-    glow: 'rgba(30, 58, 138, 0.55)',
-    badge: '04'
-  }
-];
-
-const TICKER_ITEMS = [
-  'AMBITION',
-  'SELF-BELIEF',
-  'HARD WORK',
-  'DISCIPLINE',
-  '33-JOINT POSE AI',
-  '7 BEGINNER MOVEMENTS',
-  '100% ON-DEVICE PRIVACY',
-  'DUAL-CAMERA SYNC'
-];
+import heroBg from '../assets/hero-bg.png';
+import { useAuth } from '../context/AuthContext';
 
 export default function Welcome({
   onStartMoving,
+  onStartDemo,
   onExploreExercises,
-  onSelectExerciseDirectly,
-  dailyGoal
+  onNavigate,
+  onActiveSectionChange
 }) {
-  const [activePillarIdx, setActivePillarIdx] = useState(0);
-  const [previewExerciseIdx, setPreviewExerciseIdx] = useState(0);
-  const [liveSimDepth, setLiveSimDepth] = useState(0);
-  const canvasRef = useRef(null);
+  const { isAuthenticated, user, login, register, logout } = useAuth();
+  const [aboutVisible, setAboutVisible] = useState(false);
 
-  const completedReps = dailyGoal?.completedRepsToday || 0;
-  const targetReps = dailyGoal?.targetReps || 12;
-  const goalPct = Math.min(100, Math.round((completedReps / targetReps) * 100));
-
-  const activePillar = PILLARS[activePillarIdx];
-  const previewExercise = EXERCISES[previewExerciseIdx] || EXERCISES[0];
-
-  // Gentle auto-cycle for the 4 pillars
   useEffect(() => {
-    const id = setInterval(() => {
-      setActivePillarIdx(prev => (prev + 1) % PILLARS.length);
-    }, 4500);
-    return () => clearInterval(id);
-  }, []);
-
-  // 60fps Live Kinetic Skeleton Canvas inside Hero Studio Preview
-  useEffect(() => {
-    let rafId;
-    const startTime = performance.now();
-
-    const renderFrame = (now) => {
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
-
-        const elapsedSec = (now - startTime) / 1000;
-        const progress = (elapsedSec % 2.8) / 2.8;
-        const depthPct = Math.round(((1 - Math.cos(progress * Math.PI * 2)) / 2) * 100);
-        setLiveSimDepth(depthPct);
-
-        const lm = generateKinematicLandmarks(previewExercise.id, progress, false, 1.0);
-        drawSkeletonOnCanvas(ctx, lm, {
-          accentColor: previewExercise.accentColor || '#6D28D9',
-          dangerColor: '#B91C1C',
-          warningColor: '#D97706',
-          exerciseId: previewExercise.id,
-          showAngles: false,
-          showDualExoskeleton: false,
-          showGhostTarget: false,
-          showDepthHUD: false,
-          isMirrored: false
+    if (typeof IntersectionObserver === 'undefined') {
+      setAboutVisible(true);
+      return;
+    }
+    const ids = ['section-home', 'section-about', 'section-registration'];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            if (onActiveSectionChange) onActiveSectionChange(entry.target.id);
+            if (entry.target.id === 'section-about') setAboutVisible(true);
+          }
         });
-      }
-      rafId = requestAnimationFrame(renderFrame);
-    };
+      },
+      { threshold: 0.2 }
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [onActiveSectionChange]);
 
-    rafId = requestAnimationFrame(renderFrame);
-    return () => cancelAnimationFrame(rafId);
-  }, [previewExercise.id, previewExercise.accentColor]);
+  // Registration / Sign In state
+  const [authMode, setAuthMode] = useState('register'); // 'register' | 'login'
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [agreedTerms, setAgreedTerms] = useState(true);
+  const [showTermsInfo, setShowTermsInfo] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    if (authMode === 'register' && !agreedTerms) {
+      setAuthError('Please agree with Terms & Condition before creating an account.');
+      return;
+    }
+    setAuthSubmitting(true);
+    try {
+      if (authMode === 'register') {
+        await register(name, email, password);
+      } else {
+        await login(email, password);
+      }
+      setPassword('');
+    } catch (err) {
+      setAuthError(err.message || 'Authentication failed.');
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleSocialPlaceholder = (provider) => {
+    setAuthError(`${provider} sign-in is not configured yet—please continue with Email & Password below.`);
+  };
 
   return (
-    <div className="min-h-[calc(100vh-4.2rem)] flex flex-col bg-[#EEF2F9]">
+    <div className="relative bg-[#101518] text-white">
 
-      {/* ===================================================================== */}
-      {/* HERO STAGE — FULL-BLEED ATHLETIC MOTION STUDIO                       */}
-      {/* ===================================================================== */}
-      <section className="relative overflow-hidden hero-mesh-bg text-white">
-        <div className="absolute inset-0 hero-grid-pattern pointer-events-none" />
-
-        {/* Animated Ambient Aura Orbs */}
-        <div
-          className="absolute -top-24 -left-24 w-96 h-96 rounded-full blur-[110px] opacity-55 pointer-events-none animate-wave-slow transition-colors duration-1000"
-          style={{ backgroundColor: activePillar.bg }}
+      {/* Shared Sticky Full-Viewport Background Across Home, About Us & Registration */}
+      <div className="sticky top-0 h-screen w-full overflow-hidden pointer-events-none z-0">
+        <img
+          src={heroBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 m-auto w-full max-w-4xl h-full object-cover object-center select-none"
+          style={{
+            maskImage: 'linear-gradient(90deg, transparent 0%, black 18%, black 82%, transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, black 18%, black 82%, transparent 100%)'
+          }}
         />
-        <div className="absolute top-1/3 -right-24 w-96 h-96 rounded-full bg-[#B91C1C]/25 blur-[120px] pointer-events-none animate-float-reverse" />
-        <div className="absolute -bottom-24 left-1/3 w-80 h-80 rounded-full bg-[#D97706]/20 blur-[110px] pointer-events-none animate-float-gentle" />
+      </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      {/* Vertically Stacked Sections Over Shared Background */}
+      <div className="relative z-10 -mt-[100vh]">
 
-            {/* LEFT HERO COLUMN (7 cols) */}
-            <div className="lg:col-span-7 text-center lg:text-left">
+        {/* ===================================================================== */}
+        {/* 1. HOME HERO SECTION                                                  */}
+        {/* ===================================================================== */}
+        <section id="section-home" className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 py-20">
+          <div className="w-full max-w-5xl mx-auto flex flex-col items-center text-center">
+            <h1 className="text-5xl sm:text-6xl lg:text-[4.75rem] xl:text-[5.5rem] font-black tracking-tight text-white leading-[1.03] animate-stagger stagger-1 drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
+              <span className="block">Push Yourself.</span>
+              <span className="block bg-gradient-to-r from-[#38BDF8] via-[#7DD3FC] to-[#F59E0B] bg-clip-text text-transparent">
+                We'll Guide You.
+              </span>
+            </h1>
 
-              {/* Animated Studio Badge */}
-              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full glass-dark text-xs font-bold mb-6 animate-stagger stagger-1">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D97706] opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D97706]" />
+            <p className="mt-5 text-base sm:text-xl lg:text-2xl text-slate-200 font-medium leading-relaxed max-w-2xl mx-auto animate-stagger stagger-2 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+              Better form. Smarter workouts. Stronger habits.
+            </p>
+
+            <div className="mt-8 w-full sm:w-auto flex flex-col sm:flex-row items-center justify-center gap-3.5 animate-stagger stagger-3">
+              <button
+                onClick={onStartMoving}
+                className="w-full sm:w-auto px-7 py-3.5 rounded-full font-extrabold text-sm bg-gradient-to-r from-[#0EA5E9] via-[#6D28D9] to-[#F59E0B] hover:brightness-110 shadow-[0_12px_30px_-8px_rgba(14,165,233,0.65)] text-white flex items-center justify-center gap-2.5 transition-all active:scale-95"
+              >
+                <Play className="w-4 h-4 fill-white" />
+                <span>Open Fitness Dashboard</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={onStartDemo || onExploreExercises}
+                className="w-full sm:w-auto px-7 py-3.5 rounded-full font-bold text-sm bg-[#060D1F]/65 border border-white/25 hover:bg-white/15 backdrop-blur-md text-white flex items-center justify-center gap-2 transition-all duration-300"
+              >
+                <span>Demo</span>
+                <ChevronRight className="w-4 h-4 text-[#38BDF8]" />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* ===================================================================== */}
+        {/* 2. ABOUT US — FUTURISTIC BENTO PHILOSOPHY GRID                        */}
+        {/* ===================================================================== */}
+        <section id="section-about" className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 py-24">
+          <div className="w-full max-w-6xl mx-auto space-y-10">
+
+            {/* Editorial Header */}
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div className="space-y-3">
+                <span className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.22em] text-[#2DD4BF]">
+                  <span className="w-5 h-[1.5px] bg-[#2DD4BF]" />
+                  Our Philosophy
                 </span>
-                <span className="text-[#E2E8F0] tracking-wide">On-Device 33-Joint AI Biomechanics</span>
+                <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.04]">
+                  Intelligent Motion. <br />
+                  <span className="text-slate-400">Built Around Privacy.</span>
+                </h2>
               </div>
-
-              {/* Bold Editorial Headline */}
-              <h1 className="text-4xl sm:text-6xl xl:text-[4rem] font-black tracking-tight text-white leading-[1.06] animate-stagger stagger-2">
-                Precision Form. <br />
-                <span className="pillar-gradient-text">Unstoppable Habit.</span>
-              </h1>
-
-              <p className="mt-5 text-base sm:text-lg text-[#CBD5E1] leading-relaxed max-w-xl mx-auto lg:mx-0 animate-stagger stagger-3">
-                Master {EXERCISES.length} simple, beginner-friendly bodyweight movements with live pose tracking, instant rep counting, and real-time voice coaching—100% private in your browser.
+              <p className="text-xs sm:text-sm text-slate-300 max-w-sm leading-relaxed">
+                Calm, biomechanically sound guidance that stays completely inside your browser—never loud, never invasive.
               </p>
-
-              {/* Interactive 4-Pillar Mindset Selector (Exact User Palette) */}
-              <div className="mt-8 animate-stagger stagger-4">
-                <div className="rounded-2xl overflow-hidden border border-white/15 shadow-2xl grid grid-cols-2 sm:grid-cols-4">
-                  {PILLARS.map((pillar, idx) => {
-                    const isActive = idx === activePillarIdx;
-                    return (
-                      <button
-                        key={pillar.id}
-                        type="button"
-                        onClick={() => setActivePillarIdx(idx)}
-                        style={{ backgroundColor: pillar.bg }}
-                        className={`relative px-3.5 py-3 text-left transition-all duration-300 cursor-pointer ${
-                          isActive ? 'brightness-110 ring-2 ring-inset ring-white/80 z-10' : 'opacity-80 hover:opacity-100'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-black tracking-wider text-white">{pillar.name}</span>
-                          <span className="text-[9px] font-mono text-white/75">{pillar.badge}</span>
-                        </div>
-                        <span className="text-[10px] text-white/85 font-medium block mt-0.5 truncate">
-                          {pillar.subtitle}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Animated Pillar Insight Bar */}
-                <div
-                  key={activePillar.id}
-                  className="mt-3 px-4 py-2.5 rounded-xl glass-dark flex items-center gap-3 text-left animate-fade-in"
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: activePillar.bg, boxShadow: `0 0 12px ${activePillar.bg}` }}
-                  />
-                  <p className="text-xs text-[#E2E8F0] leading-snug">
-                    <strong className="text-white">{activePillar.name}:</strong> {activePillar.description}
-                  </p>
-                </div>
-              </div>
-
-              {/* Hero CTAs */}
-              <div className="mt-8 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 animate-stagger stagger-5">
-                <button
-                  onClick={onStartMoving}
-                  className="w-full sm:w-auto px-8 py-4 rounded-full font-extrabold text-sm btn-shimmer text-white flex items-center justify-center gap-2.5 active:scale-95"
-                >
-                  <Play className="w-4 h-4 fill-white" />
-                  <span>Start Live Training</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                <button
-                  onClick={onExploreExercises}
-                  className="w-full sm:w-auto px-7 py-4 rounded-full font-bold text-sm glass-dark hover:bg-white/15 text-white flex items-center justify-center gap-2 transition-all duration-300 hover:translate-y-[-1px]"
-                >
-                  <span>Explore All {EXERCISES.length} Exercises</span>
-                  <ChevronRight className="w-4 h-4 text-[#D97706]" />
-                </button>
-              </div>
-
-              {/* Compact Studio Metrics */}
-              <div className="mt-9 pt-7 border-t border-white/10 grid grid-cols-3 gap-6 max-w-lg mx-auto lg:mx-0 animate-stagger stagger-6">
-                <div>
-                  <div className="text-2xl sm:text-3xl font-black text-white">{EXERCISES.length}</div>
-                  <span className="text-[11px] text-[#94A3B8] font-medium">Easy Exercises</span>
-                </div>
-                <div>
-                  <div className="text-2xl sm:text-3xl font-black text-[#F59E0B]">33</div>
-                  <span className="text-[11px] text-[#94A3B8] font-medium">Tracked Joints</span>
-                </div>
-                <div>
-                  <div className="text-2xl sm:text-3xl font-black text-[#A78BFA]">0 ms</div>
-                  <span className="text-[11px] text-[#94A3B8] font-medium">Cloud Upload</span>
-                </div>
-              </div>
             </div>
 
-            {/* RIGHT HERO COLUMN: LIVE INTERACTIVE AI SKELETON STUDIO (5 cols) */}
-            <div className="lg:col-span-5 animate-stagger stagger-4">
-              <div className="relative rounded-3xl overflow-hidden glass-dark shadow-[0_30px_70px_-15px_rgba(0,0,0,0.65)] border border-white/15">
-                <div className="h-1.5 w-full pillar-stripe" />
+            {/* Asymmetric Bento Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
 
-                <div className="p-5 sm:p-6">
-                  {/* Studio Header */}
-                  <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A] animate-pulse" />
-                      <div>
-                        <span className="text-xs font-extrabold text-white block leading-none">
-                          Interactive Pose Preview
-                        </span>
-                        <span className="text-[10px] text-[#94A3B8] font-mono">
-                          {previewExercise.name} • {previewExercise.repRange}
-                        </span>
+              {/* CARD 1 (PROMINENT): 100% On-Device Privacy */}
+              <div
+                className={`lg:col-span-5 rounded-3xl bg-gradient-to-b from-[#0C1628]/80 to-[#09101D]/85 backdrop-blur-xl border border-white/[0.09] hover:border-[#2DD4BF]/40 p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden group transition-all duration-700 hover:-translate-y-1 ${
+                  aboutVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+                }`}
+              >
+                <div className="absolute -top-24 -right-24 w-56 h-56 rounded-full bg-[#2DD4BF]/[0.08] blur-3xl pointer-events-none group-hover:bg-[#2DD4BF]/[0.14] transition-colors duration-500" />
+
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between">
+                    {/* Custom Line Icon: Shield + Local Node */}
+                    <div className="w-12 h-12 rounded-2xl bg-[#2DD4BF]/10 flex items-center justify-center text-[#2DD4BF]">
+                      <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z" />
+                        <circle cx="12" cy="11.5" r="2.2" />
+                        <path d="M12 13.7v2.3" />
+                      </svg>
+                    </div>
+                    <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#2DD4BF]">
+                      Zero-Upload Architecture
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                      100% On-Device Privacy
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mt-3">
+                      Your camera feed never leaves your device. All MediaPipe pose inference executes locally inside browser memory.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Minimalist Local Data Flow Spec */}
+                <div className="mt-8 pt-5 border-t border-white/[0.08] space-y-3">
+                  <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                    <span>Camera Stream</span>
+                    <span className="h-[1px] flex-1 mx-3 bg-gradient-to-r from-[#2DD4BF]/50 via-[#38BDF8]/40 to-[#F59E0B]/50" />
+                    <span className="text-[#38BDF8] font-semibold">Browser RAM Only</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-200">
+                    <span className="px-3 py-1 rounded-full bg-white/[0.05]">0 Video Uploads</span>
+                    <span className="px-3 py-1 rounded-full bg-white/[0.05]">Local Inference</span>
+                    <span className="px-3 py-1 rounded-full bg-[#F59E0B]/10 text-[#FBBF24]">Private by Design</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* RIGHT STACK (7 cols): Biomechanics Top + Coaching & Latency Bottom */}
+              <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-5">
+
+                {/* CARD 2 (WIDE): Anatomical Biomechanics */}
+                <div
+                  className={`rounded-3xl bg-[#0B1322]/75 backdrop-blur-xl border border-white/[0.08] hover:border-[#38BDF8]/35 p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative overflow-hidden group transition-all duration-700 delay-100 hover:-translate-y-1 ${
+                    aboutVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+                  }`}
+                >
+                  <div className="space-y-2.5 max-w-md">
+                    <div className="flex items-center gap-3">
+                      {/* Custom Line Icon: Joint Angle Vectors */}
+                      <div className="w-10 h-10 rounded-xl bg-[#38BDF8]/10 flex items-center justify-center text-[#38BDF8] shrink-0">
+                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="6" cy="18" r="2" />
+                          <circle cx="11" cy="9" r="2" />
+                          <circle cx="19" cy="6" r="2" />
+                          <path d="M7.2 16.3L10 10.8M12.8 8.3l4.4-1.6" />
+                          <path d="M10.5 14a4.5 4.5 0 0 0 4-3.2" strokeDasharray="2 2" />
+                        </svg>
                       </div>
+                      <h3 className="text-lg sm:text-xl font-extrabold text-white">Anatomical Biomechanics</h3>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      Real-time vector angle math protects knees, spine, and shoulders on every repetition.
+                    </p>
+                  </div>
+
+                  <div className="sm:text-right shrink-0 pl-0 sm:pl-4 sm:border-l border-white/[0.08]">
+                    <div className="text-4xl sm:text-5xl font-black tracking-tight text-[#38BDF8]">33</div>
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                      Skeletal Landmarks
+                    </span>
+                  </div>
+                </div>
+
+                {/* BOTTOM COMPLEMENTARY PAIR */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 flex-1">
+
+                  {/* CARD 3: Calm, Encouraging Coaching */}
+                  <div
+                    className={`rounded-3xl bg-[#0F1622]/75 backdrop-blur-xl border border-white/[0.08] hover:border-[#F59E0B]/35 p-6 flex flex-col justify-between gap-5 group transition-all duration-700 delay-200 hover:-translate-y-1 ${
+                      aboutVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      {/* Custom Line Icon: Calm Acoustic Wave */}
+                      <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/10 flex items-center justify-center text-[#F59E0B]">
+                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                          <path d="M4 12v0M8 8v8M12 5v14M16 9v6M20 11v2" />
+                        </svg>
+                      </div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#F59E0B]">Voice & Form</span>
                     </div>
 
+                    <div>
+                      <h3 className="text-base sm:text-lg font-extrabold text-white">Calm, Encouraging Coaching</h3>
+                      <p className="text-xs text-slate-300 leading-relaxed mt-1.5">
+                        Clear, constructive cues build body awareness without stress or burnout.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* CARD 4: Zero Backend Latency */}
+                  <div
+                    className={`rounded-3xl bg-[#0B121F]/80 backdrop-blur-xl border border-white/[0.08] hover:border-[#2DD4BF]/35 p-6 flex flex-col justify-between gap-5 group transition-all duration-700 delay-300 hover:-translate-y-1 ${
+                      aboutVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      {/* Custom Line Icon: Instant Local Pulse */}
+                      <div className="w-10 h-10 rounded-xl bg-[#2DD4BF]/10 flex items-center justify-center text-[#2DD4BF]">
+                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M13 3L6 13h6l-1 8 7-10h-6l1-8z" />
+                        </svg>
+                      </div>
+                      <span className="text-lg font-black font-mono text-[#2DD4BF]">0 ms</span>
+                    </div>
+
+                    <div>
+                      <h3 className="text-base sm:text-lg font-extrabold text-white">Zero Backend Latency</h3>
+                      <p className="text-xs text-slate-300 leading-relaxed mt-1.5">
+                        Client-side WebAssembly tracking paired with persistent SQLite history.
+                      </p>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+        {/* ===================================================================== */}
+        {/* 3. REGISTRATION / SIGN IN SECTION                                     */}
+        {/* ===================================================================== */}
+        <section id="section-registration" className="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 py-24">
+          <div className="w-full max-w-[420px] mx-auto rounded-[2rem] bg-white/[0.04] backdrop-blur-xl border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.45)] overflow-hidden">
+            <div className="p-7 sm:p-9 space-y-6">
+              {isAuthenticated ? (
+                <div className="text-center space-y-4 py-2">
+                  <div className="w-14 h-14 rounded-full border-2 border-white p-0.5 mx-auto">
+                    <div className="w-full h-full rounded-full bg-white text-[#101518] flex items-center justify-center">
+                      <User className="w-6 h-6" />
+                    </div>
+                  </div>
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#38BDF8]">
+                      <CheckCircle2 className="w-4 h-4" /> Signed In
+                    </span>
+                    <h2 className="text-2xl font-black text-white mt-1">Welcome, {user?.name}</h2>
+                    <p className="text-xs text-white/65 mt-1">{user?.email}</p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-3 pt-2">
                     <button
-                      onClick={() => onSelectExerciseDirectly(previewExercise)}
-                      className="px-3 py-1.5 rounded-full bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-[11px] font-bold transition-all flex items-center gap-1 shadow-sm"
+                      type="button"
+                      onClick={() => onNavigate('profile')}
+                      className="flex-1 py-3 rounded-full bg-white text-[#0B1220] hover:bg-slate-100 text-xs font-extrabold transition-all"
                     >
-                      <span>Practice</span>
-                      <ArrowRight className="w-3 h-3" />
+                      Complete Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onStartMoving}
+                      className="flex-1 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-white text-xs font-bold transition-all"
+                    >
+                      Open Dashboard
                     </button>
                   </div>
 
-                  {/* Live Animated Canvas Viewport */}
-                  <div className="relative my-4 rounded-2xl bg-[#070B19] border border-white/10 aspect-[4/3] overflow-hidden flex items-center justify-center">
-                    {/* Subtle Scanner Sweep Line */}
-                    <div className="absolute inset-x-0 h-10 bg-gradient-to-b from-transparent via-[#6D28D9]/20 to-transparent pointer-events-none animate-scanline" />
-
-                    <canvas
-                      ref={canvasRef}
-                      width={440}
-                      height={330}
-                      className="w-full h-full object-contain relative z-10"
-                    />
-
-                    {/* Top-Left Live HUD Pill */}
-                    <div className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-full bg-[#0F172A]/85 border border-white/15 text-[10px] font-bold text-white flex items-center gap-1.5 backdrop-blur-md">
-                      <Activity className="w-3 h-3 text-[#D97706]" />
-                      <span>Motion Range: {liveSimDepth}%</span>
-                    </div>
-
-                    {/* Bottom-Right Pillar Tag */}
-                    <div
-                      className="absolute bottom-3 right-3 z-20 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wider text-white shadow-md"
-                      style={{ backgroundColor: previewExercise.accentColor || '#6D28D9' }}
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="text-xs font-bold text-white/55 hover:text-white underline pt-1"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* Top Circular Social Auth Icons */}
+                  <div className="flex items-center justify-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => handleSocialPlaceholder('Apple')}
+                      aria-label="Continue with Apple"
+                      className="w-12 h-12 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 flex items-center justify-center text-white transition-all cursor-pointer"
                     >
-                      {previewExercise.pillarLabel || 'FOCUS'}
+                      <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSocialPlaceholder('Google')}
+                      aria-label="Continue with Google"
+                      className="w-12 h-12 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 flex items-center justify-center transition-all cursor-pointer"
+                    >
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-1.5 3.6-5.4 3.6-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.1 14.6 2 12 2 6.5 2 2 6.5 2 12s4.5 10 10 10c5.8 0 9.6-4.1 9.6-9.8 0-.7-.1-1.3-.2-2H12z" />
+                        <path fill="#34A853" d="M3.2 7.3l3.2 2.3C7.3 7.7 9.5 6 12 6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.1 14.6 2 12 2 8.1 2 4.8 4.2 3.2 7.3z" />
+                        <path fill="#FBBC05" d="M12 22c2.6 0 4.8-.9 6.4-2.4l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5C4.8 19.7 8.1 22 12 22z" />
+                        <path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.3-.2-2H12v3.9h5.4c-.3 1.3-1 2.4-2 3.1l3 2.5c1.8-1.6 3.2-4.2 3.2-7.5z" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSocialPlaceholder('Facebook')}
+                      aria-label="Continue with Facebook"
+                      className="w-12 h-12 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 flex items-center justify-center text-[#3B82F6] transition-all cursor-pointer"
+                    >
+                      <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 4v2.2H8v3h2.5V21h3z" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="flex items-center gap-3">
+                    <div className="h-[1px] flex-1 bg-white/10" />
+                    <span className="text-xs font-medium text-white/55">
+                      {authMode === 'register' ? 'Or sign up with' : 'Or sign in with'}
+                    </span>
+                    <div className="h-[1px] flex-1 bg-white/10" />
+                  </div>
+
+                  {authError && (
+                    <div className="p-3 rounded-2xl bg-[#B91C1C]/25 border border-[#F87171]/35 text-red-200 text-xs font-semibold flex items-center gap-2 backdrop-blur-md">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{authError}</span>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Interactive Movement Switcher Pills */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                    {EXERCISES.map((ex, idx) => {
-                      const active = idx === previewExerciseIdx;
-                      return (
-                        <button
-                          key={ex.id}
-                          type="button"
-                          onClick={() => setPreviewExerciseIdx(idx)}
-                          className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
-                            active
-                              ? 'bg-white text-[#172554] shadow-sm scale-[1.03]'
-                              : 'bg-white/[0.07] text-[#CBD5E1] hover:bg-white/15 hover:text-white'
-                          }`}
-                        >
-                          {ex.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Daily Discipline Goal Footer inside Card */}
-                  <div className="mt-4 p-3.5 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[#D97706]/20 border border-[#D97706]/40 flex items-center justify-center">
-                        <Flame className="w-4 h-4 text-[#F59E0B]" />
-                      </div>
+                  <form onSubmit={handleAuthSubmit} className="space-y-4">
+                    {authMode === 'register' && (
                       <div>
-                        <span className="text-[11px] font-bold text-white block">Today's Rep Target</span>
-                        <span className="text-[10px] text-[#94A3B8]">{completedReps} of {targetReps} reps done</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-20 h-2 bg-white/10 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-[#6D28D9] via-[#B91C1C] to-[#D97706] rounded-full transition-all duration-700"
-                          style={{ width: `${goalPct}%` }}
+                        <label className="block text-xs font-semibold text-white/85 mb-1.5 pl-1">Name</label>
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder="Alex Morgan"
+                          className="w-full px-4 py-3 rounded-full bg-white/[0.05] border border-white/15 text-sm text-white placeholder-white/40 focus:border-[#38BDF8] focus:bg-white/[0.08] focus:outline-none transition-all"
                         />
                       </div>
-                      <span className="text-[11px] font-mono font-bold text-[#FCD34D]">{goalPct}%</span>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-white/85 mb-1.5 pl-1">Email</label>
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="example@gmail.com"
+                        className="w-full px-4 py-3 rounded-full bg-white/[0.05] border border-white/15 text-sm text-white placeholder-white/40 focus:border-[#38BDF8] focus:bg-white/[0.08] focus:outline-none transition-all"
+                      />
                     </div>
-                  </div>
 
-                </div>
-              </div>
-            </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-white/85 mb-1.5 pl-1">Password</label>
+                      <div className="relative">
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="••••••••••••"
+                          className="w-full pl-4 pr-11 py-3 rounded-full bg-white/[0.05] border border-white/15 text-sm text-white placeholder-white/40 focus:border-[#38BDF8] focus:bg-white/[0.08] focus:outline-none transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/50 hover:text-white transition-colors cursor-pointer"
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
 
-          </div>
-        </div>
-      </section>
+                    {authMode === 'register' && (
+                      <div className="space-y-2 pt-0.5">
+                        <div className="flex items-center gap-2.5 pl-1">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={agreedTerms}
+                            onClick={() => setAgreedTerms((prev) => !prev)}
+                            className={`w-4 h-4 rounded border flex items-center justify-center transition-all cursor-pointer ${
+                              agreedTerms
+                                ? 'bg-white border-white text-[#101518]'
+                                : 'bg-white/[0.05] border-white/30 text-transparent'
+                            }`}
+                          >
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </button>
+                          <span className="text-xs text-white/75">
+                            Agree with{' '}
+                            <button
+                              type="button"
+                              onClick={() => setShowTermsInfo((prev) => !prev)}
+                              className="font-bold text-white underline underline-offset-2 hover:text-[#38BDF8] cursor-pointer"
+                            >
+                              Terms &amp; Condition
+                            </button>
+                          </span>
+                        </div>
+                        {showTermsInfo && (
+                          <p className="text-[11px] text-white/60 bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 leading-relaxed">
+                            FormFit stores your fitness profile locally in SQLite and processes camera pose tracking 100% inside your browser without uploading video.
+                          </p>
+                        )}
+                      </div>
+                    )}
 
-      {/* ===================================================================== */}
-      {/* CONTINUOUS ANIMATED TICKER STRIP                                      */}
-      {/* ===================================================================== */}
-      <div className="w-full bg-[#172554] border-y border-white/10 py-3 overflow-hidden select-none">
-        <div className="flex w-max animate-marquee">
-          {[...TICKER_ITEMS, ...TICKER_ITEMS].map((label, idx) => {
-            const dotColors = ['#6D28D9', '#B91C1C', '#D97706', '#38BDF8'];
-            return (
-              <div key={idx} className="flex items-center gap-4 px-5 text-xs font-black tracking-[0.18em] text-white/90 whitespace-nowrap">
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: dotColors[idx % dotColors.length] }}
-                />
-                <span>{label}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ===================================================================== */}
-      {/* QUICK-LAUNCH 7 EXERCISES GALLERY                                      */}
-      {/* ===================================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#6D28D9]">
-              Quick Start Library
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-[#172554] mt-1">
-              Jump Straight Into a Movement
-            </h2>
-          </div>
-          <button
-            onClick={onExploreExercises}
-            className="text-xs font-bold text-[#6D28D9] hover:text-[#172554] flex items-center gap-1 transition-colors"
-          >
-            <span>Filter & Search All {EXERCISES.length}</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {EXERCISES.map((exercise, idx) => (
-            <div
-              key={exercise.id}
-              onClick={() => onSelectExerciseDirectly(exercise)}
-              className={`calm-card cursor-pointer group flex flex-col justify-between overflow-hidden animate-stagger stagger-${Math.min(7, idx + 1)}`}
-            >
-              <div className="h-1.5 w-full transition-all duration-300 group-hover:h-2" style={{ backgroundColor: exercise.accentColor || '#6D28D9' }} />
-              <div className="p-5 flex-1 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
-                    <span>{exercise.category}</span>
-                    <span
-                      className="px-2 py-0.5 rounded-full text-white font-black"
-                      style={{ backgroundColor: exercise.accentColor || '#6D28D9' }}
+                    <button
+                      type="submit"
+                      disabled={authSubmitting}
+                      className="w-full mt-2 py-3.5 rounded-full font-extrabold text-sm bg-white text-[#0B1220] hover:bg-slate-100 shadow-[0_10px_28px_rgba(255,255,255,0.14)] flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
                     >
-                      {exercise.pillarLabel || 'FOCUS'}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-extrabold text-[#172554] group-hover:text-[#6D28D9] transition-colors">
-                    {exercise.name}
-                  </h3>
-                  <p className="text-xs text-[#475569] mt-1.5 line-clamp-2 leading-relaxed">
-                    {exercise.shortDescription}
-                  </p>
-                </div>
+                      <span>{authSubmitting ? 'Please wait...' : authMode === 'register' ? 'Sign Up' : 'Sign In'}</span>
+                    </button>
+                  </form>
 
-                <div className="mt-4 pt-3 border-t border-[#E2E8F0] flex items-center justify-between text-xs font-bold text-[#172554] group-hover:text-[#6D28D9] transition-colors">
-                  <span className="text-[#475569] font-semibold">{exercise.repRange}</span>
-                  <span className="inline-flex items-center gap-1">
-                    <span>Start</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+                  <p className="text-center text-xs text-white/65 pt-1">
+                    {authMode === 'register' ? 'Already have an account? ' : "Don't have an account? "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode(authMode === 'register' ? 'login' : 'register');
+                        setAuthError('');
+                      }}
+                      className="font-bold text-white underline underline-offset-2 hover:text-[#38BDF8] cursor-pointer"
+                    >
+                      {authMode === 'register' ? 'Sign In' : 'Sign Up'}
+                    </button>
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* ===================== FOOTER ===================== */}
+        <footer className="relative border-t border-white/10 bg-[#080D14]/85 backdrop-blur-xl text-white">
+          <div className="pillar-stripe h-[2px] w-full opacity-80" />
+
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 sm:py-14">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-white/10">
+              {/* Brand Column */}
+              <div className="md:col-span-5 space-y-4">
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('section-home')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="inline-flex items-center gap-2.5 text-left group cursor-pointer"
+                >
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#38BDF8] via-[#2DD4BF] to-[#F59E0B] text-[#060D1F] font-black text-sm shadow-sm">
+                    F
+                  </span>
+                  <span className="text-xl font-black tracking-tight text-white">
+                    FORM<span className="bg-gradient-to-r from-[#38BDF8] via-[#2DD4BF] to-[#F59E0B] bg-clip-text text-transparent">FIT</span>
+                  </span>
+                </button>
+                <p className="text-sm text-white/60 leading-relaxed max-w-sm">
+                  Better form. Smarter workouts. Stronger habits. Real-time 33-joint on-device MediaPipe pose tracking paired with personalized training, nutrition, and progress intelligence.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-semibold text-[#2DD4BF]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#2DD4BF]" />
+                    100% On-Device Privacy
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-semibold text-white/75">
+                    33-Joint Pose AI
                   </span>
                 </div>
               </div>
+
+              {/* Navigation Links */}
+              <div className="md:col-span-2 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-white/45">
+                  Explore
+                </h4>
+                <ul className="space-y-2.5 text-sm">
+                  {[
+                    { label: 'Home', target: 'section-home' },
+                    { label: 'About Us', target: 'section-about' },
+                    { label: 'Registration', target: 'section-registration' }
+                  ].map((item) => (
+                    <li key={item.target}>
+                      <button
+                        type="button"
+                        onClick={() => document.getElementById(item.target)?.scrollIntoView({ behavior: 'smooth' })}
+                        className="text-white/70 hover:text-[#38BDF8] transition-colors cursor-pointer"
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Platform Tools */}
+              <div className="md:col-span-3 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-white/45">
+                  Training Tools
+                </h4>
+                <ul className="space-y-2.5 text-sm">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onStartDemo?.()}
+                      className="text-white/70 hover:text-[#2DD4BF] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 text-[#38BDF8]" />
+                      <span>Basic Squat Demo</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onStartMoving?.()}
+                      className="text-white/70 hover:text-[#38BDF8] transition-colors cursor-pointer"
+                    >
+                      Fitness Dashboard
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onExploreExercises?.()}
+                      className="text-white/70 hover:text-[#38BDF8] transition-colors cursor-pointer"
+                    >
+                      Exercise Library
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('planner')}
+                      className="text-white/70 hover:text-[#38BDF8] transition-colors cursor-pointer"
+                    >
+                      Workout Planner
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('assistant')}
+                      className="text-white/70 hover:text-[#F59E0B] transition-colors cursor-pointer"
+                    >
+                      AI Fitness Assistant
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Quick Start CTA */}
+              <div className="md:col-span-2 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-white/45">
+                  Get Started
+                </h4>
+                <p className="text-xs text-white/55 leading-relaxed">
+                  Test real-time squat form feedback right away—no sign-up required.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onStartDemo?.()}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-bold text-white transition-all cursor-pointer"
+                >
+                  <span>Try Demo</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#38BDF8]" />
+                </button>
+              </div>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* ===================================================================== */}
-      {/* STUDIO FOOTER                                                         */}
-      {/* ===================================================================== */}
-      <footer className="mt-auto bg-[#0F172A] text-[#CBD5E1] border-t border-white/10">
-        <div className="h-1 w-full pillar-stripe" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-3">
-            <span className="font-black text-white text-sm tracking-tight">
-              FORM<span className="text-[#D97706]">FIT</span>
-            </span>
-            <span className="text-white/25">|</span>
-            <span className="font-semibold tracking-wide text-[#94A3B8]">
-              AMBITION • SELF-BELIEF • HARD WORK • DISCIPLINE
-            </span>
+            {/* Bottom Legal / Status Row */}
+            <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/45">
+              <p>© {new Date().getFullYear()} FormFit • Client-Side Pose Intelligence &amp; Personal Fitness Platform</p>
+              <p className="text-center sm:text-right">
+                Fitness estimates are educational; stop immediately if you feel sharp pain.
+              </p>
+            </div>
           </div>
-          <p className="text-[#94A3B8]">
-            100% Client-Side MediaPipe Pose Intelligence
-          </p>
-        </div>
-      </footer>
+        </footer>
 
+      </div>
     </div>
   );
 }

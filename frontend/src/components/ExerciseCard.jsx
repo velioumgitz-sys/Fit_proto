@@ -1,5 +1,6 @@
 import React from 'react';
-import { ChevronRight, Heart, Clock, Target, CheckCircle2 } from 'lucide-react';
+import { ChevronRight, Heart, Clock, Target, CheckCircle2, Video } from 'lucide-react';
+import { resolveTrackingProfileId } from '../utils/exerciseGuidance';
 
 export default function ExerciseCard({
   exercise,
@@ -9,6 +10,7 @@ export default function ExerciseCard({
   onToggleFavorite
 }) {
   const accent = exercise.accentColor || '#6D28D9';
+  const trackProfile = resolveTrackingProfileId(exercise);
 
   const difficultyStyles = {
     Beginner: 'text-[#172554] bg-[#FEF3C7] border-[#FDE68A]',
@@ -17,12 +19,13 @@ export default function ExerciseCard({
   };
 
   const renderCardIllustration = () => {
-    switch (exercise.id) {
+    switch (trackProfile) {
       case 'basic-squats':
       case 'weighted-squats':
+      case 'squats':
         return (
-          <div className="w-full h-44 bg-gradient-to-br from-[#EDE9FE]/70 via-[#F8FAFC] to-[#DBEAFE]/50 relative flex items-center justify-center overflow-hidden">
-            <div className="w-28 h-28 rounded-full bg-[#6D28D9]/10 blur-xl absolute" />
+          <div className="w-full h-44 bg-gradient-to-br from-[#0F172A]/90 via-[#0C1829]/85 to-[#102638]/90 relative flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full bg-[#38BDF8]/15 blur-xl absolute" />
             <svg className="w-24 h-24 text-[#172554] transform transition-transform group-hover:scale-105 duration-500" viewBox="0 0 100 100" fill="none" stroke="currentColor">
               <circle cx="50" cy="22" r="7" strokeWidth="2.5" />
               <path d="M50 30 v25 M32 36 h36 M50 55 l-18 20 l-2 15 M50 55 l18 20 l2 15" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -31,15 +34,15 @@ export default function ExerciseCard({
             </svg>
             <div className="absolute bottom-3 left-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm text-[11px] font-semibold text-[#172554] border border-[#DCE3F0] shadow-sm">
               <Target className="w-3 h-3" style={{ color: accent }} />
-              <span>Quadriceps & Glutes</span>
+              <span>{exercise.targetMuscles?.[0] || 'Lower Body & Squats'}</span>
             </div>
           </div>
         );
 
       case 'sumo-squats':
         return (
-          <div className="w-full h-44 bg-gradient-to-br from-[#FEE2E2]/60 via-[#F8FAFC] to-[#FEF3C7]/40 relative flex items-center justify-center overflow-hidden">
-            <div className="w-28 h-28 rounded-full bg-[#B91C1C]/10 blur-xl absolute" />
+          <div className="w-full h-44 bg-gradient-to-br from-[#141622]/90 via-[#161925]/85 to-[#251816]/90 relative flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full bg-[#FB923C]/15 blur-xl absolute" />
             <svg className="w-24 h-24 text-[#172554] transform transition-transform group-hover:scale-105 duration-500" viewBox="0 0 100 100" fill="none" stroke="currentColor">
               <circle cx="50" cy="22" r="7" strokeWidth="2.5" />
               <path d="M50 30 v25 M40 42 h20 M50 55 l-24 18 l-6 17 M50 55 l24 18 l6 17" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -48,15 +51,15 @@ export default function ExerciseCard({
             </svg>
             <div className="absolute bottom-3 left-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm text-[11px] font-semibold text-[#172554] border border-[#DCE3F0] shadow-sm">
               <Target className="w-3 h-3 text-[#B91C1C]" />
-              <span>Inner Thighs & Glutes</span>
+              <span>{exercise.targetMuscles?.[0] || 'Glutes & Hips'}</span>
             </div>
           </div>
         );
 
       case 'lunges':
         return (
-          <div className="w-full h-44 bg-gradient-to-br from-[#FEF3C7]/70 via-[#F8FAFC] to-[#EDE9FE]/50 relative flex items-center justify-center overflow-hidden">
-            <div className="w-28 h-28 rounded-full bg-[#D97706]/10 blur-xl absolute" />
+          <div className="w-full h-44 bg-gradient-to-br from-[#131B29]/90 via-[#101824]/85 to-[#231A14]/90 relative flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full bg-[#F59E0B]/15 blur-xl absolute" />
             <svg className="w-24 h-24 text-[#172554] transform transition-transform group-hover:scale-105 duration-500" viewBox="0 0 100 100" fill="none" stroke="currentColor">
               <circle cx="48" cy="20" r="6.5" strokeWidth="2.5" />
               <path d="M48 28 v24 M36 38 h24" strokeWidth="2.5" strokeLinecap="round" />
@@ -66,15 +69,15 @@ export default function ExerciseCard({
             </svg>
             <div className="absolute bottom-3 left-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm text-[11px] font-semibold text-[#172554] border border-[#DCE3F0] shadow-sm">
               <Target className="w-3 h-3 text-[#D97706]" />
-              <span>Quads & Balance</span>
+              <span>{exercise.targetMuscles?.[0] || 'Quads & Balance'}</span>
             </div>
           </div>
         );
 
       case 'calf-raises':
         return (
-          <div className="w-full h-44 bg-gradient-to-br from-[#EDE9FE]/60 via-[#F8FAFC] to-[#FEF3C7]/40 relative flex items-center justify-center overflow-hidden">
-            <div className="w-28 h-28 rounded-full bg-[#6D28D9]/10 blur-xl absolute" />
+          <div className="w-full h-44 bg-gradient-to-br from-[#0E1929]/90 via-[#0E1624]/85 to-[#1B1D2C]/90 relative flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full bg-[#38BDF8]/15 blur-xl absolute" />
             <svg className="w-24 h-24 text-[#172554] transform transition-transform group-hover:scale-105 duration-500" viewBox="0 0 100 100" fill="none" stroke="currentColor">
               <circle cx="50" cy="18" r="6.5" strokeWidth="2.5" />
               <path d="M50 25 v28 M36 35 l14 8 l14-8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -84,15 +87,15 @@ export default function ExerciseCard({
             </svg>
             <div className="absolute bottom-3 left-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm text-[11px] font-semibold text-[#172554] border border-[#DCE3F0] shadow-sm">
               <Target className="w-3 h-3 text-[#6D28D9]" />
-              <span>Calves & Ankles</span>
+              <span>{exercise.targetMuscles?.[0] || 'Calves & Ankles'}</span>
             </div>
           </div>
         );
 
       case 'knee-raises':
         return (
-          <div className="w-full h-44 bg-gradient-to-br from-[#FEE2E2]/60 via-[#F8FAFC] to-[#DBEAFE]/50 relative flex items-center justify-center overflow-hidden">
-            <div className="w-28 h-28 rounded-full bg-[#B91C1C]/10 blur-xl absolute" />
+          <div className="w-full h-44 bg-gradient-to-br from-[#141724]/90 via-[#0F172A]/85 to-[#0D232A]/90 relative flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full bg-[#2DD4BF]/15 blur-xl absolute" />
             <svg className="w-24 h-24 text-[#172554] transform transition-transform group-hover:scale-105 duration-500" viewBox="0 0 100 100" fill="none" stroke="currentColor">
               <circle cx="50" cy="18" r="6.5" strokeWidth="2.5" />
               <path d="M50 25 v28 M36 36 l14 10 l14-10" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -102,15 +105,15 @@ export default function ExerciseCard({
             </svg>
             <div className="absolute bottom-3 left-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm text-[11px] font-semibold text-[#172554] border border-[#DCE3F0] shadow-sm">
               <Target className="w-3 h-3 text-[#B91C1C]" />
-              <span>Core & Hip Flexors</span>
+              <span>{exercise.targetMuscles?.[0] || 'Core & Abs'}</span>
             </div>
           </div>
         );
 
       case 'jumping-jacks':
         return (
-          <div className="w-full h-44 bg-gradient-to-br from-[#FEF3C7]/70 via-[#F8FAFC] to-[#DBEAFE]/60 relative flex items-center justify-center overflow-hidden">
-            <div className="w-28 h-28 rounded-full bg-[#D97706]/10 blur-xl absolute" />
+          <div className="w-full h-44 bg-gradient-to-br from-[#161923]/90 via-[#0F1826]/85 to-[#102432]/90 relative flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full bg-[#F59E0B]/15 blur-xl absolute" />
             <svg className="w-24 h-24 text-[#172554] transform transition-transform group-hover:scale-105 duration-500" viewBox="0 0 100 100" fill="none" stroke="currentColor">
               <circle cx="50" cy="24" r="6.5" strokeWidth="2.5" />
               <path d="M50 31 v26" strokeWidth="2.5" strokeLinecap="round" />
@@ -121,7 +124,25 @@ export default function ExerciseCard({
             </svg>
             <div className="absolute bottom-3 left-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm text-[11px] font-semibold text-[#172554] border border-[#DCE3F0] shadow-sm">
               <Target className="w-3 h-3 text-[#D97706]" />
-              <span>Full Body & Cardio</span>
+              <span>{exercise.targetMuscles?.[0] || 'Full Body & Cardio'}</span>
+            </div>
+          </div>
+        );
+
+      case 'upright-dumbbell-row':
+      case 'forward-dumbbell-row':
+        return (
+          <div className="w-full h-44 bg-gradient-to-br from-[#0D1A28]/90 via-[#0E1824]/85 to-[#0E292A]/90 relative flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full bg-[#2DD4BF]/15 blur-xl absolute" />
+            <svg className="w-24 h-24 text-[#172554] transform transition-transform group-hover:scale-105 duration-500" viewBox="0 0 100 100" fill="none" stroke="currentColor">
+              <circle cx="50" cy="20" r="6.5" strokeWidth="2.5" />
+              <path d="M50 28 v28 M36 38 h28 M36 38 l-10 -14 M64 38 l10 -14 M45 56 l-6 30 M55 56 l6 30" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="26" cy="24" r="3.5" fill={accent} stroke="none" />
+              <circle cx="74" cy="24" r="3.5" fill={accent} stroke="none" />
+            </svg>
+            <div className="absolute bottom-3 left-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm text-[11px] font-semibold text-[#172554] border border-[#DCE3F0] shadow-sm">
+              <Target className="w-3 h-3 text-[#0D9488]" />
+              <span>{exercise.targetMuscles?.[0] || 'Upper Body Strength'}</span>
             </div>
           </div>
         );
@@ -129,8 +150,8 @@ export default function ExerciseCard({
       case 'pushups':
       default:
         return (
-          <div className="w-full h-44 bg-gradient-to-br from-[#DBEAFE]/70 via-[#F8FAFC] to-[#EDE9FE]/50 relative flex items-center justify-center overflow-hidden">
-            <div className="w-28 h-28 rounded-full bg-[#172554]/10 blur-xl absolute" />
+          <div className="w-full h-44 bg-gradient-to-br from-[#0E1729]/90 via-[#111A2E]/85 to-[#0F2433]/90 relative flex items-center justify-center overflow-hidden">
+            <div className="w-28 h-28 rounded-full bg-[#38BDF8]/15 blur-xl absolute" />
             <svg className="w-24 h-24 text-[#172554] transform transition-transform group-hover:scale-105 duration-500" viewBox="0 0 100 100" fill="none" stroke="currentColor">
               <line x1="12" y1="72" x2="88" y2="72" stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="3 3" />
               <circle cx="28" cy="46" r="6" strokeWidth="2.5" />
@@ -141,7 +162,7 @@ export default function ExerciseCard({
             </svg>
             <div className="absolute bottom-3 left-4 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm text-[11px] font-semibold text-[#172554] border border-[#DCE3F0] shadow-sm">
               <Target className="w-3 h-3 text-[#172554]" />
-              <span>Chest, Triceps & Core</span>
+              <span>{exercise.targetMuscles?.[0] || 'Chest, Triceps & Core'}</span>
             </div>
           </div>
         );
@@ -237,7 +258,8 @@ export default function ExerciseCard({
               </>
             ) : (
               <>
-                <span>Start Exercise</span>
+                <Video className="w-3.5 h-3.5 text-[#38BDF8]" />
+                <span>Video Guide &amp; Track</span>
                 <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </>
             )}

@@ -31,6 +31,15 @@ const VideoPlayer = forwardRef(function VideoPlayer({
   const [isLooping, setIsLooping] = useState(true);
   const [engineMode, setEngineMode] = useState('CALIBRATED');
 
+  useEffect(() => {
+    setShowSkeleton(showSkeletonDefault);
+  }, [showSkeletonDefault, src]);
+
+  useEffect(() => {
+    setCurrentTime(0);
+    setIsPlaying(false);
+  }, [src]);
+
   useImperativeHandle(ref, () => ({
     play: () => videoRef.current?.play(),
     pause: () => videoRef.current?.pause(),
@@ -210,7 +219,7 @@ const VideoPlayer = forwardRef(function VideoPlayer({
       </div>
 
       {/* Main Video Viewport with Canvas Overlay */}
-      <div className="relative aspect-video w-full bg-[#F4F6FB] flex items-center justify-center overflow-hidden">
+      <div className="relative aspect-video w-full bg-[#0B111C] flex items-center justify-center overflow-hidden">
         <video
           ref={videoRef}
           src={src}

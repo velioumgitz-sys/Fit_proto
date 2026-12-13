@@ -1,14 +1,153 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Target, Scale, Flame, Footprints, Dumbbell, Bot, ArrowRight,
-  Calendar, Sparkles, BookOpen, CheckCircle2, AlertCircle
+  Target, Scale, Flame, Footprints, Dumbbell, ArrowRight,
+  Calendar, Sparkles, BookOpen, CheckCircle2, AlertCircle, X, Video
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { SimpleLineChart, SimpleBarChart } from '../components/SimpleCharts';
 
-export default function Dashboard({ onNavigate, onStartPlannedDay }) {
-  const { user, profile, metrics } = useAuth();
+const VETERAN_DAILY_MESSAGES = [
+  {
+    headline: "Welcome back! Let's start an exercise.",
+    body: "You've been training with FormFit for over a month now. Pick your session and aim for clean, controlled reps on every set."
+  },
+  {
+    headline: "Over 30 days strong — let's kick off today's workout!",
+    body: "Consistency beats intensity every time. Lock in your posture early in set one and keep your tempo steady through the finish."
+  },
+  {
+    headline: "Welcome back, veteran! Ready to move?",
+    body: "After more than a month of building your habit, focus today on smooth range of motion and mindful breathing between sets."
+  },
+  {
+    headline: "New day, fresh energy — let's start exercising!",
+    body: "Review yesterday's fatigue before adding resistance. Quality alignment on your first warm-up set sets the tone for the whole session."
+  },
+  {
+    headline: "1+ month milestone active — time to train!",
+    body: "Small weekly improvements compound fast. Complete your planned movements today and compare your form score afterward."
+  },
+  {
+    headline: "Welcome back! Your next set is waiting.",
+    body: "More than a month in, your nervous system knows these movement patterns. Challenge yourself with paused depth or crisp lockouts."
+  },
+  {
+    headline: "Another day to sharpen your discipline — let's begin!",
+    body: "Hydrate before starting, take 60–90 seconds between hard sets, and finish what you scheduled for today."
+  }
+];
+
+const BEGINNER_DAILY_LESSONS = [
+  {
+    headline: "Welcome! Let's learn something new today.",
+    topic: "Daily Lesson: Knee & Toe Tracking",
+    body: "During squats and lunges, press your knees gently outward so they travel in line with your 2nd and 3rd toes—this protects your joints and recruits your glutes."
+  },
+  {
+    headline: "Welcome! Let's learn something new today.",
+    topic: "Daily Lesson: Breathing Under Tension",
+    body: "Inhale through your nose as you lower into a squat or pushup, brace your midsection lightly, and exhale steadily as you push back up."
+  },
+  {
+    headline: "Welcome! Let's learn something new today.",
+    topic: "Daily Lesson: Control the Lowering Phase",
+    body: "Lowering slowly for 2 seconds builds more joint stability and strength than rushing fast reps. Quality form always comes before speed."
+  },
+  {
+    headline: "Welcome! Let's learn something new today.",
+    topic: "Daily Lesson: Neutral Spine Alignment",
+    body: "Keep your ribs stacked over your hips and gaze slightly ahead rather than craning your neck up—this keeps your lower back supported."
+  },
+  {
+    headline: "Welcome! Let's learn something new today.",
+    topic: "Daily Lesson: Why Rest Intervals Matter",
+    body: "Resting 60–90 seconds between sets lets your muscles recover enough energy to perform the next set with safe, accurate posture."
+  },
+  {
+    headline: "Welcome! Let's learn something new today.",
+    topic: "Daily Lesson: Warm-Up Before Heavy Reps",
+    body: "Two minutes of arm circles, hip openers, and bodyweight half-squats raises joint lubrication and helps your camera form tracking read cleanly."
+  },
+  {
+    headline: "Welcome! Let's learn something new today.",
+    topic: "Daily Lesson: Scapular Shoulder Stability",
+    body: "In planks and pushups, pull your shoulders slightly down away from your ears so your upper back—not your neck—carries the load."
+  }
+];
+
+const INTERMEDIATE_DAILY_MESSAGES = [
+  {
+    headline: "Welcome back! Ready to train smart today?",
+    body: "Focus on crisp form cues and consistent rep cadence—let's build momentum toward your 30-day milestone."
+  },
+  {
+    headline: "Fresh daily check-in — let's start today's session.",
+    body: "Track your sets, reps, and perceived difficulty carefully so your plan adapts accurately over time."
+  },
+  {
+    headline: "New day on the mat — let's sharpen one detail.",
+    body: "Notice your left-to-right balance during your warm-up set and keep each repetition smooth through full range."
+  }
+];
+
+function buildDailyWelcomeContent(user, profile, sessions) {
+  const now = new Date();
+  const daySeed = now.getFullYear() * 372 + now.getMonth() * 31 + now.getDate();
+
+  const createdRaw = user?.createdAt || user?.created_at || sessions?.[sessions.length - 1]?.startedAt;
+  let accountDays = 0;
+  if (createdRaw) {
+    const parsedMs = new Date(createdRaw).getTime();
+    if (Number.isFinite(parsedMs)) {
+      accountDays = Math.max(0, Math.floor((Date.now() - parsedMs) / (1000 * 60 * 60 * 24)));
+    }
+  }
+
+  const isMoreThanOneMonth = accountDays >= 30;
+  const isBeginner = !isMoreThanOneMonth && (!profile?.experience || profile.experience === 'Beginner');
+  const firstName = (user?.name || 'Athlete').trim().split(' ')[0];
+
+  if (isMoreThanOneMonth) {
+    const pick = VETERAN_DAILY_MESSAGES[daySeed % VETERAN_DAILY_MESSAGES.length];
+    return {
+      mode: 'veteran',
+      badge: `${accountDays}+ Days Member • Daily Workout Prompt`,
+      title: `Welcome, ${firstName}!`,
+      headline: pick.headline,
+      topic: `Goal: ${profile?.primaryGoal || 'General fitness'} • ${profile?.workoutLocation || 'Home'}`,
+      body: pick.body,
+      ctaLabel: 'Start Exercise'
+    };
+  }
+
+  if (isBeginner) {
+    const pick = BEGINNER_DAILY_LESSONS[daySeed % BEGINNER_DAILY_LESSONS.length];
+    return {
+      mode: 'beginner',
+      badge: 'Beginner Daily Discovery • New Tip Today',
+      title: `Welcome, ${firstName}!`,
+      headline: pick.headline,
+      topic: pick.topic,
+      body: pick.body,
+      ctaLabel: 'Learn Something New'
+    };
+  }
+
+  const pick = INTERMEDIATE_DAILY_MESSAGES[daySeed % INTERMEDIATE_DAILY_MESSAGES.length];
+  return {
+    mode: 'active',
+    badge: `${profile?.experience || 'Training'} • Daily Brief`,
+    title: `Welcome back, ${firstName}!`,
+    headline: pick.headline,
+    topic: `Goal: ${profile?.primaryGoal || 'General fitness'} • ${profile?.workoutLocation || 'Home'}`,
+    body: pick.body,
+    ctaLabel: 'Start Exercise'
+  };
+}
+
+export default function Dashboard({ onNavigate, onStartPlannedDay, onLaunchCameraExercise, onStartDemo }) {
+  const { user, profile, metrics, isAuthenticated, shouldShowWelcomePopup, dismissWelcomePopup } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activePlan, setActivePlan] = useState(null);
@@ -78,8 +217,99 @@ export default function Dashboard({ onNavigate, onStartPlannedDay }) {
     return out;
   })();
 
+  useEffect(() => {
+    if (!isAuthenticated || !shouldShowWelcomePopup) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') dismissWelcomePopup();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAuthenticated, shouldShowWelcomePopup, dismissWelcomePopup]);
+
+  const dailyWelcome = buildDailyWelcomeContent(user, profile, sessions);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in space-y-6">
+
+      {/* Daily Personalized Welcome Popup (Shown once per account-holder login) */}
+      {isAuthenticated && shouldShowWelcomePopup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="daily-welcome-title"
+        >
+          <div className="relative w-full max-w-lg rounded-3xl bg-[#0B1224]/95 backdrop-blur-xl border border-white/15 text-white p-6 sm:p-7 shadow-2xl overflow-hidden">
+            <div className="pillar-stripe h-1 w-full absolute top-0 left-0" />
+
+            <button
+              type="button"
+              onClick={dismissWelcomePopup}
+              aria-label="Close welcome message"
+              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.18] border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="space-y-4 pr-6">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
+                <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span>{dailyWelcome.badge}</span>
+              </span>
+
+              <div>
+                <p className="text-xs font-semibold text-white/60 uppercase tracking-wider">
+                  {dailyWelcome.title}
+                </p>
+                <h2 id="daily-welcome-title" className="text-2xl sm:text-3xl font-black text-white mt-1 leading-tight">
+                  {dailyWelcome.headline}
+                </h2>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white/[0.05] border border-white/10 space-y-1.5">
+                <span className="text-xs font-extrabold text-[#2DD4BF] block">
+                  {dailyWelcome.topic}
+                </span>
+                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                  {dailyWelcome.body}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={dismissWelcomePopup}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  dismissWelcomePopup();
+                  if (dailyWelcome.mode === 'beginner') {
+                    onNavigate('exercises');
+                  } else if (nextPlanDay) {
+                    onStartPlannedDay(activePlan, nextPlanDay);
+                  } else {
+                    onNavigate('planner');
+                  }
+                }}
+                className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-gradient-to-r from-[#0EA5E9] via-[#14B8A6] to-[#F59E0B] hover:brightness-110 text-xs font-extrabold text-white inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                {dailyWelcome.mode === 'beginner' ? (
+                  <BookOpen className="w-3.5 h-3.5" />
+                ) : (
+                  <Dumbbell className="w-3.5 h-3.5" />
+                )}
+                <span>{dailyWelcome.ctaLabel}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Onboarding Prompt if incomplete */}
       {profile && !profile.onboardingCompleted && (
@@ -96,50 +326,6 @@ export default function Dashboard({ onNavigate, onStartPlannedDay }) {
           </button>
         </div>
       )}
-
-      {/* Welcome Hero Header */}
-      <div className="relative rounded-3xl overflow-hidden hero-mesh-bg text-white p-6 sm:p-7 shadow-xl">
-        <div className="absolute inset-0 hero-grid-pattern pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#6D28D9] text-white text-[10px] font-black uppercase tracking-wider mb-2">
-              Personal Training Command Center
-            </span>
-            <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-              Welcome back, {user?.name || 'Athlete'}
-            </h1>
-            <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1">
-              Primary Goal: <strong className="text-white">{profile?.primaryGoal || 'General fitness'}</strong> •{' '}
-              Level: <strong className="text-white">{profile?.experience || 'Beginner'}</strong> •{' '}
-              Location: <strong className="text-white">{profile?.workoutLocation || 'Home'}</strong>
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2.5">
-            <button
-              onClick={() => onNavigate('exercises')}
-              className="px-4 py-2.5 rounded-full glass-dark hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-[#FCD34D]" />
-              <span>Exercise Library</span>
-            </button>
-            <button
-              onClick={() => onNavigate('assistant')}
-              className="px-4 py-2.5 rounded-full glass-dark hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5"
-            >
-              <Bot className="w-3.5 h-3.5 text-[#A78BFA]" />
-              <span>AI Assistant</span>
-            </button>
-            <button
-              onClick={() => nextPlanDay ? onStartPlannedDay(activePlan, nextPlanDay) : onNavigate('planner')}
-              className="px-5 py-2.5 rounded-full btn-shimmer text-white text-xs font-extrabold flex items-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{nextPlanDay ? `Start ${nextPlanDay.dayName}` : 'Build Workout Plan'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
 
       {error && (
         <div className="p-4 rounded-2xl bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-xs font-bold flex items-center gap-2">
@@ -254,13 +440,24 @@ export default function Dashboard({ onNavigate, onStartPlannedDay }) {
                               <span className="text-[11px] text-[#64748B]">{ex.targetMuscle} • {ex.equipment}</span>
                             </div>
                           </div>
-                          <div className="text-right">
-                            <span className="font-bold text-[#172554] block">{ex.sets} × {ex.reps}</span>
-                            {ex.completed && (
-                              <span className="text-[10px] font-bold text-[#16A34A] inline-flex items-center gap-0.5">
-                                <CheckCircle2 className="w-3 h-3" /> Done
-                              </span>
-                            )}
+                          <div className="flex items-center gap-2.5">
+                            <div className="text-right">
+                              <span className="font-bold text-[#172554] block">{ex.sets} × {ex.reps}</span>
+                              {ex.completed && (
+                                <span className="text-[10px] font-bold text-[#16A34A] inline-flex items-center gap-0.5">
+                                  <CheckCircle2 className="w-3 h-3" /> Done
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onLaunchCameraExercise ? onLaunchCameraExercise(ex) : onNavigate('video-guidance')}
+                              className="px-2.5 py-1.5 rounded-full bg-[#EDE9FE] hover:bg-[#6D28D9] text-[#6D28D9] hover:text-white text-[10px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              title={`Open Video Guidance & Live AI Tracker for ${ex.name}`}
+                            >
+                              <Video className="w-3 h-3" />
+                              <span>Video Guide</span>
+                            </button>
                           </div>
                         </div>
                       ))}

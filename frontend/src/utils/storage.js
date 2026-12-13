@@ -24,57 +24,21 @@ const DEFAULT_COACH_PREFS = {
   frequency: 'balanced', // 'gentle' | 'balanced' | 'detailed'
 };
 
-// Initial Seed History (Demonstration Data until the user completes their own workouts)
-const INITIAL_DEMO_SESSIONS = [
-  {
-    id: 'demo-session-1',
-    exerciseId: 'weighted-squats',
-    exerciseName: 'Weighted Squats',
-    date: new Date(Date.now() - 86400000 * 2).toISOString(),
-    durationSec: 180,
-    repsCount: 8,
-    accuracyScore: 84,
-    status: 'Needs improvement',
-    primaryMistake: 'Slight knee cave during ascent',
-    isSample: true
-  },
-  {
-    id: 'demo-session-2',
-    exerciseId: 'weighted-squats',
-    exerciseName: 'Weighted Squats',
-    date: new Date(Date.now() - 86400000).toISOString(),
-    durationSec: 210,
-    repsCount: 10,
-    accuracyScore: 89,
-    status: 'Good Form',
-    primaryMistake: 'Subtle lumbar flexion at depth',
-    isSample: true
-  },
-  {
-    id: 'demo-session-3',
-    exerciseId: 'forward-dumbbell-row',
-    exerciseName: 'Forward Dumbbell Row',
-    date: new Date(Date.now() - 86400000 * 4).toISOString(),
-    durationSec: 160,
-    repsCount: 12,
-    accuracyScore: 92,
-    status: 'Elite Form',
-    primaryMistake: 'None detected',
-    isSample: true
-  }
-];
-
 export function getWorkoutHistory() {
   try {
     const raw = localStorage.getItem(KEYS.HISTORY);
     if (!raw) {
-      // Seed with initial sample history
-      localStorage.setItem(KEYS.HISTORY, JSON.stringify(INITIAL_DEMO_SESSIONS));
-      return INITIAL_DEMO_SESSIONS;
+      return [];
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const realOnly = parsed.filter(item => item && !item.isSample);
+    if (realOnly.length !== parsed.length) {
+      localStorage.setItem(KEYS.HISTORY, JSON.stringify(realOnly));
+    }
+    return realOnly;
   } catch (e) {
-    return INITIAL_DEMO_SESSIONS;
+    return [];
   }
 }
 

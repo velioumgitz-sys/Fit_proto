@@ -1,8 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { EXERCISES } from '../data/exercises';
 import ExerciseCard from '../components/ExerciseCard';
-import { ArrowLeft, Search, Heart, History, Sparkles } from 'lucide-react';
+import { ArrowLeft, Search, Heart, History, Sparkles, Video } from 'lucide-react';
 import { getFavorites, toggleFavorite, getWorkoutHistory } from '../utils/storage';
+import { api } from '../utils/api';
+import { toGuidanceExercise } from '../utils/exerciseGuidance';
 
 export default function ExerciseSelection({ onSelectExercise, selectedExercise, onBack }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -10,6 +12,26 @@ export default function ExerciseSelection({ onSelectExercise, selectedExercise, 
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [viewFilter, setViewFilter] = useState('all'); // 'all' | 'favorites' | 'recent'
   const [favorites, setFavorites] = useState(getFavorites());
+  const [catalogExercises, setCatalogExercises] = useState(() => EXERCISES.map(toGuidanceExercise));
+
+  useEffect(() => {
+    let mounted = true;
+    api.getExercises({ limit: 100 })
+      .then((res) => {
+        if (!mounted) return;
+        const dbItems = res?.items || [];
+        const byId = new Map();
+        EXERCISES.forEach((ex) => byId.set(ex.id, toGuidanceExercise(ex)));
+        dbItems.forEach((ex) => {
+          if (!byId.has(ex.id)) {
+            byId.set(ex.id, toGuidanceExercise(ex));
+          }
+        });
+        setCatalogExercises(Array.from(byId.values()));
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
 
   const workoutHistory = useMemo(() => getWorkoutHistory(), []);
   const recentExerciseIds = useMemo(() => {
@@ -17,8 +39,8 @@ export default function ExerciseSelection({ onSelectExercise, selectedExercise, 
   }, [workoutHistory]);
 
   const categories = useMemo(() => {
-    return ['All', ...Array.from(new Set(EXERCISES.map(ex => ex.category)))];
-  }, []);
+    return ['All', ...Array.from(new Set(catalogExercises.map(ex => ex.category)))];
+  }, [catalogExercises]);
 
   const handleToggleFav = (exerciseId) => {
     const updated = toggleFavorite(exerciseId);
@@ -26,11 +48,11 @@ export default function ExerciseSelection({ onSelectExercise, selectedExercise, 
   };
 
   const filteredExercises = useMemo(() => {
-    return EXERCISES.filter((ex) => {
+    return catalogExercises.filter((ex) => {
       const matchesSearch =
         ex.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        ex.shortDescription.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        ex.targetMuscles.some(m => m.toLowerCase().includes(searchQuery.toLowerCase()));
+        (ex.shortDescription || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (ex.targetMuscles || []).some(m => m.toLowerCase().includes(searchQuery.toLowerCase()));
 
       const matchesDiff = difficultyFilter === 'All' || ex.difficulty === difficultyFilter;
       const matchesCat = categoryFilter === 'All' || ex.category === categoryFilter;
@@ -44,10 +66,10 @@ export default function ExerciseSelection({ onSelectExercise, selectedExercise, 
 
       return matchesSearch && matchesDiff && matchesCat && matchesView;
     });
-  }, [searchQuery, difficultyFilter, categoryFilter, viewFilter, favorites, recentExerciseIds]);
+  }, [catalogExercises, searchQuery, difficultyFilter, categoryFilter, viewFilter, favorites, recentExerciseIds]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in">
 
       {/* Sleek Dark Studio Header Banner */}
       <div className="relative rounded-3xl overflow-hidden hero-mesh-bg text-white p-6 sm:p-8 mb-8 shadow-xl">
@@ -57,19 +79,19 @@ export default function ExerciseSelection({ onSelectExercise, selectedExercise, 
             <button
               onClick={onBack}
               className="p-2.5 rounded-full glass-dark hover:bg-white/20 text-white transition-all hover:scale-105 shrink-0"
-              title="Back to Home"
+              title="Back to Dashboard"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#6D28D9] text-white text-[10px] font-black uppercase tracking-wider mb-2">
-                Movement Library • {EXERCISES.length} Exercises
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-[#EA580C] to-[#6D28D9] text-white text-[10px] font-black uppercase tracking-wider mb-2">
+                <Video className="w-3 h-3" /> Video Guidance &amp; Live AI Coach • {catalogExercises.length} Exercises
               </span>
               <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-                Choose Your Movement
+                Real-Time Form Tracking &amp; Video Guidance
               </h1>
-              <p className="text-xs sm:text-sm text-[#CBD5E1] max-w-xl mt-1.5 leading-relaxed">
-                Pick any beginner-friendly bodyweight exercise below. Live camera tracking and video analysis guide your form on every rep.
+              <p className="text-xs sm:text-sm text-[#CBD5E1] max-w-2xl mt-1.5 leading-relaxed">
+                Pick any exercise below to watch the movement video demonstration, check tracked joint angles, and start live camera tracking with real-time voice &amp; posture instructions.
               </p>
             </div>
           </div>
@@ -110,7 +132,7 @@ export default function ExerciseSelection({ onSelectExercise, selectedExercise, 
                 : 'text-[#475569] hover:text-[#172554]'
             }`}
           >
-            All ({EXERCISES.length})
+            All ({catalogExercises.length})
           </button>
 
           <button
@@ -160,7 +182,7 @@ export default function ExerciseSelection({ onSelectExercise, selectedExercise, 
 
         <span className="text-[#CBD5E1] mx-1">|</span>
 
-        {['All', 'Beginner'].map((diff) => (
+        {['All', 'Beginner', 'Intermediate', 'Advanced'].map((diff) => (
           <button
             key={diff}
             onClick={() => setDifficultyFilter(diff)}

@@ -8,6 +8,11 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [shouldShowWelcomePopup, setShouldShowWelcomePopup] = useState(false);
+
+  const dismissWelcomePopup = useCallback(() => {
+    setShouldShowWelcomePopup(false);
+  }, []);
 
   const refreshProfile = useCallback(async () => {
     const token = getAuthToken();
@@ -48,6 +53,7 @@ export function AuthProvider({ children }) {
     setAuthToken(res.token);
     setUser(res.user);
     setProfile(res.profile);
+    setShouldShowWelcomePopup(true);
     try {
       const calcRes = await api.getCalculator();
       setMetrics(calcRes.metrics);
@@ -60,6 +66,7 @@ export function AuthProvider({ children }) {
     setAuthToken(res.token);
     setUser(res.user);
     setProfile(res.profile);
+    setShouldShowWelcomePopup(true);
     try {
       const calcRes = await api.getCalculator();
       setMetrics(calcRes.metrics);
@@ -72,6 +79,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     setProfile(null);
     setMetrics(null);
+    setShouldShowWelcomePopup(false);
   };
 
   const saveProfile = async (payload) => {
@@ -98,6 +106,8 @@ export function AuthProvider({ children }) {
       metrics,
       loading,
       isAuthenticated: Boolean(user),
+      shouldShowWelcomePopup,
+      dismissWelcomePopup,
       login,
       register,
       logout,

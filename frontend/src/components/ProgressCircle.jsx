@@ -14,19 +14,19 @@ export default function ProgressCircle({ score = 78, size = 180, strokeWidth = 1
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (animatedScore / 100) * circumference;
 
-  // Accessible peaceful status colors
-  let statusColor = '#16A34A'; // Accessible green
+  // Accessible status colors matching dark-glass site theme
+  let statusColor = '#4ADE80'; // Mint Emerald
   let badgeText = 'Natural Balanced Form';
-  let badgeBg = 'bg-[#DCFCE7] text-[#16A34A] border-[#BBF7D0]';
+  let badgeBg = 'bg-[#DCFCE7] text-[#4ADE80] border-[#BBF7D0]';
 
   if (score < 65) {
-    statusColor = '#B91C1C'; // Soft red
+    statusColor = '#F87171'; // Coral red
     badgeText = 'Needs Guidance';
-    badgeBg = 'bg-[#FFEBEE] text-[#B91C1C] border-[#FFCDD2]';
+    badgeBg = 'bg-[#FFEBEE] text-[#FCA5A5] border-[#FFCDD2]';
   } else if (score < 85) {
-    statusColor = '#D97706'; // Warm amber
+    statusColor = '#FBBF24'; // Warm amber
     badgeText = 'Gentle Adjustments';
-    badgeBg = 'bg-[#FFF8E1] text-[#D97706] border-[#FFE082]';
+    badgeBg = 'bg-[#FFF8E1] text-[#FDBA74] border-[#FFE082]';
   }
 
   return (
@@ -39,7 +39,7 @@ export default function ProgressCircle({ score = 78, size = 180, strokeWidth = 1
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke="#DCE3F0"
+            stroke="rgba(148, 163, 184, 0.22)"
             strokeWidth={strokeWidth}
             fill="transparent"
           />

@@ -129,10 +129,15 @@ export function createApiHandler(db) {
         }
         if (muscle && muscle !== 'All') {
           const mLower = muscle.toLowerCase();
+          const regionMap = {
+            'upper body': ['chest', 'upper chest', 'middle chest', 'lower chest', 'back', 'lats', 'traps', 'shoulders', 'front deltoids', 'side deltoids', 'rear deltoids', 'biceps', 'triceps', 'forearms', 'arms'],
+            'lower body': ['legs', 'glutes', 'quadriceps', 'hamstrings', 'calves', 'hip muscles']
+          };
+          const accepted = regionMap[mLower] || [mLower];
           items = items.filter(ex =>
-            ex.muscleGroup.toLowerCase() === mLower ||
-            ex.primaryMuscle.toLowerCase() === mLower ||
-            ex.secondaryMuscles.some(sm => sm.toLowerCase() === mLower)
+            accepted.includes(ex.muscleGroup.toLowerCase()) ||
+            accepted.includes(ex.primaryMuscle.toLowerCase()) ||
+            ex.secondaryMuscles.some(sm => accepted.includes(sm.toLowerCase()))
           );
         }
         if (experience && experience !== 'All') {

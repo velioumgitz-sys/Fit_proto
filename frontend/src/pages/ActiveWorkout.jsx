@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Play, Pause, CheckCircle2, SkipForward, ArrowLeftRight, Plus,
-  Timer, Trophy, Camera, AlertTriangle, X, Flag, Trash2
+  Timer, Trophy, Camera, AlertTriangle, X, Flag, Trash2, Video
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
-import { EXERCISES as LOCAL_CAMERA_EXERCISES } from '../data/exercises';
+import { toGuidanceExercise } from '../utils/exerciseGuidance';
 
 export default function ActiveWorkout({ initialPlanDay, initialSingleExercise, onLaunchCameraExercise, onNavigate }) {
   useAuth();
@@ -273,7 +273,7 @@ export default function ActiveWorkout({ initialPlanDay, initialSingleExercise, o
     : [];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in space-y-6">
 
       {/* Top Workout Control Bar */}
       <div className="relative rounded-3xl overflow-hidden hero-mesh-bg text-white p-6 shadow-xl">
@@ -378,7 +378,7 @@ export default function ActiveWorkout({ initialPlanDay, initialSingleExercise, o
         {exercises.map((ex, exIdx) => {
           const pr = recordsMap[ex.exerciseId];
           const prev = prevPerfMap[ex.exerciseId];
-          const camEx = LOCAL_CAMERA_EXERCISES.find(c => c.id === ex.exerciseId);
+          const guidanceEx = toGuidanceExercise(ex);
 
           return (
             <div
@@ -417,13 +417,13 @@ export default function ActiveWorkout({ initialPlanDay, initialSingleExercise, o
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {camEx && onLaunchCameraExercise && (
+                  {onLaunchCameraExercise && (
                     <button
                       type="button"
-                      onClick={() => onLaunchCameraExercise(camEx)}
-                      className="px-3 py-1.5 rounded-full bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#6D28D9] text-xs font-bold flex items-center gap-1"
+                      onClick={() => onLaunchCameraExercise(guidanceEx)}
+                      className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#EA580C] to-[#6D28D9] hover:brightness-110 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
                     >
-                      <Camera className="w-3.5 h-3.5" /> Live AI Coach
+                      <Video className="w-3.5 h-3.5" /> Video Guide &amp; AI Coach
                     </button>
                   )}
                   <button

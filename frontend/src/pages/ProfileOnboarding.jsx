@@ -153,7 +153,7 @@ export default function ProfileOnboarding({ onNavigate }) {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in space-y-8">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in space-y-8">
 
       {/* Header Banner */}
       <div className="relative rounded-3xl overflow-hidden hero-mesh-bg text-white p-6 sm:p-8 shadow-xl">

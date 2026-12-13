@@ -9,6 +9,7 @@ import {
   Copy, Plus, Columns, Monitor
 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { useAuth } from '../context/AuthContext';
 import { drawSkeletonOnCanvas, drawSecondaryExoskeletonPIP } from '../utils/skeletonRenderer';
 import { detectPoseForVideoFrame, initPoseLandmarker, generateKinematicLandmarks, isLandmarkerReady, getInitError, resetPoseLandmarker } from '../utils/poseDetection';
 import { analyzeFrontView, analyzeBackView } from '../utils/angleCalculator';
@@ -22,12 +23,34 @@ import { playGentleRepChime, playReadyChime } from '../utils/repCounter';
 import { dualCameraClient } from '../utils/dualCameraClient';
 import { poseSynchronizer } from '../utils/poseSynchronizer';
 import DualCameraPairModal from '../components/DualCameraPairModal';
+import { resolveTrackingProfileId } from '../utils/exerciseGuidance';
 
 export default function LiveCoachSession({
   exercise,
   onFinishWorkout,
   onBack
 }) {
+  const { profile } = useAuth();
+  const REPS_PER_SET = 12;
+  const REST_SECONDS = 30;
+  const STANDARD_SETS = 3;
+  const maxSafeSets = profile?.experience === 'Advanced' ? 5 : profile?.experience === 'Intermediate' ? 4 : 4;
+  const maxSafeReps = maxSafeSets * REPS_PER_SET;
+
+  // Set, Rest, 3-Set Choice & Capacity Stop States
+  const [extraSetsAdded, setExtraSetsAdded] = useState(0);
+  const [restState, setRestState] = useState(null); // { completedSet, secondsLeft, awaitReturnReminder }
+  const [threeSetPromptOpen, setThreeSetPromptOpen] = useState(false);
+  const [capacityStopInfo, setCapacityStopInfo] = useState(null); // { reasonTitle, reasonDetail }
+  const isSessionPausedRef = useRef(false);
+  const extraSetsAddedRef = useRef(0);
+  const lastHandledSetRef = useRef(0);
+  const capacityStopTriggeredRef = useRef(false);
+  useEffect(() => { extraSetsAddedRef.current = extraSetsAdded; }, [extraSetsAdded]);
+  useEffect(() => {
+    isSessionPausedRef.current = Boolean(restState || threeSetPromptOpen || capacityStopInfo);
+  }, [restState, threeSetPromptOpen, capacityStopInfo]);
+
   // Setup & Camera States
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isDemoStream, setIsDemoStream] = useState(false);
@@ -125,14 +148,15 @@ export default function LiveCoachSession({
   });
 
   // Dual Exoskeleton & Live Depth Progress State
+  const trackId = resolveTrackingProfileId(exercise);
   const [depthPercentage, setDepthPercentage] = useState(0);
-  const isSquatExercise = ['basic-squats', 'weighted-squats', 'sumo-squats', 'squats'].includes(exercise.id);
-  const isStandingExercise = isSquatExercise || ['lunges', 'calf-raises', 'knee-raises', 'jumping-jacks'].includes(exercise.id);
+  const isSquatExercise = ['basic-squats', 'weighted-squats', 'sumo-squats', 'squats'].includes(trackId);
+  const isStandingExercise = isSquatExercise || ['lunges', 'calf-raises', 'knee-raises', 'jumping-jacks', 'upright-dumbbell-row', 'forward-dumbbell-row'].includes(trackId);
   const [depthTelemetry, setDepthTelemetry] = useState({
     currentAngle: isSquatExercise ? 0 : 160,
     targetAngle: isSquatExercise ? 100 : 90,
     needToBend: isSquatExercise ? 100 : 70,
-    jointLabel: isSquatExercise ? 'Hip Depth' : (exercise.id === 'pushups' ? 'Elbow' : 'Range'),
+    jointLabel: isSquatExercise ? 'Hip Depth' : (trackId === 'pushups' ? 'Elbow' : 'Range'),
     hipAlignment: 170,
     primaryAngle: isSquatExercise ? 0 : 160
   });
@@ -229,7 +253,7 @@ export default function LiveCoachSession({
   // Dual-Camera WebSocket Event Subscriptions
   useEffect(() => {
     // Pre-create session in background so QR code and pairing code are instant
-    dualCameraClient.createSession(exercise.id, dualCameraSessionId);
+    dualCameraClient.createSession(trackId, dualCameraSessionId);
     setIsWsConnected(dualCameraClient.isConnected);
 
     const unsubConnectionChanged = dualCameraClient.on('connection_changed', (msg) => {
@@ -321,7 +345,7 @@ export default function LiveCoachSession({
   // 1. Initialize Formanti Exercise State Machine Engine
   // =========================================================================
   useEffect(() => {
-    engineRef.current = new FormantiExerciseEngine(exercise.id, {
+    engineRef.current = new FormantiExerciseEngine(trackId, {
       onStateChange: (newState, meta) => {
         engineStateRef.current = newState;
         setEngineState(newState);
@@ -338,14 +362,82 @@ export default function LiveCoachSession({
         totalReps: totR, 
         repRecord 
       }) => {
+        if (isSessionPausedRef.current || capacityStopTriggeredRef.current) return;
+
         setValidReps(prev => Math.max(prev, vR));
         setCompletedCleanReps(ccR || 0);
         setCompletedImperfectReps(ciR || 0);
         setInvalidReps(invR || 0);
         setRejectedCount(rejC || 0);
         setRepCount(prev => Math.max(prev, vR));
+
         if (repRecord) {
-          setRepsLedger(prev => [...prev, repRecord]);
+          setRepsLedger(prev => {
+            const nextLedger = [...prev, repRecord];
+
+            // 1. Check Fatigue / Form-Breakdown Over-Capacity Safety Stop
+            const recentThree = nextLedger.slice(-3);
+            const fatigueDrop =
+              nextLedger.length >= 6 &&
+              recentThree.length === 3 &&
+              recentThree.every(r => (r?.score ?? 100) < 68);
+            const tooManyIncomplete = (invR || 0) >= 6;
+
+            if ((fatigueDrop || tooManyIncomplete) && !capacityStopTriggeredRef.current) {
+              capacityStopTriggeredRef.current = true;
+              const reasonDetail = tooManyIncomplete
+                ? `You logged ${invR} incomplete/faulted reps in a row. Stop exercising now and rest so joint strain does not worsen.`
+                : `Your last 3 repetitions dropped below 68% form quality under fatigue (${recentThree[recentThree.length - 1]?.mistakes?.[0] || 'depth or alignment loss'}). Stop here to protect your knees and lower back.`;
+              setCapacityStopInfo({
+                reasonTitle: 'Please Stop — Muscle Fatigue & Form Limit Reached',
+                reasonDetail
+              });
+              setCoachMessage('Stop this set safely: form breakdown detected.');
+              voiceCoach.speak('Please stop exercising now. Fatigue and form breakdown detected.', true);
+              return nextLedger;
+            }
+
+            // 2. Check Hard Capacity Volume Limit for Profile
+            const allowedTotalReps = (STANDARD_SETS + extraSetsAddedRef.current) * REPS_PER_SET;
+            if (vR > maxSafeReps || (extraSetsAddedRef.current > 0 && vR >= allowedTotalReps)) {
+              const reasonDetail =
+                vR > maxSafeReps
+                  ? `You have reached ${vR} reps, exceeding the safe ${maxSafeSets}-set (${maxSafeReps} rep) single-session capacity for your ${profile?.experience || 'Beginner'} profile. Stop now to avoid overuse injury.`
+                  : `You completed your extra set (${vR} reps total) at maximum safe capacity for your ${profile?.experience || 'Beginner'} level. Please stop and review your session summary.`;
+              capacityStopTriggeredRef.current = true;
+              setCapacityStopInfo({
+                reasonTitle: 'Please Stop — Daily Session Capacity Reached',
+                reasonDetail
+              });
+              setCoachMessage('Safe capacity reached. Please stop and submit your result.');
+              voiceCoach.speak('Safe workout capacity reached. Please stop now and review your summary.', true);
+              return nextLedger;
+            }
+
+            // 3. Check Set Completions (12 Reps = 1 Set)
+            if (repRecord.isValid && vR > 0 && vR % REPS_PER_SET === 0) {
+              const completedSetNum = vR / REPS_PER_SET;
+              if (completedSetNum > lastHandledSetRef.current) {
+                lastHandledSetRef.current = completedSetNum;
+                if (completedSetNum === STANDARD_SETS && extraSetsAddedRef.current === 0) {
+                  setThreeSetPromptOpen(true);
+                  setCoachMessage(`3 sets (${vR} reps) complete! Choose extra set or summary.`);
+                  voiceCoach.speak(`Three sets completed! Would you like an extra set or your workout summary?`, true);
+                } else {
+                  setRestState({
+                    completedSet: completedSetNum,
+                    secondsLeft: REST_SECONDS,
+                    awaitReturnReminder: false
+                  });
+                  setCoachMessage(`Set ${completedSetNum} complete (12 reps)! Rest for 30 seconds.`);
+                  voiceCoach.speak(`Set ${completedSetNum} complete. Rest for 30 seconds.`, true);
+                }
+              }
+            }
+
+            return nextLedger;
+          });
+
           if (repRecord.isValid) {
             playGentleRepChime();
           }
@@ -386,6 +478,34 @@ export default function LiveCoachSession({
   useEffect(() => {
     voiceCoach.setEnabled(coachPrefs.voiceEnabled);
   }, [coachPrefs.voiceEnabled]);
+
+  // 30-second rest countdown + repeating reminder until user returns to screen & resumes
+  useEffect(() => {
+    if (!restState) return undefined;
+
+    if (!restState.awaitReturnReminder) {
+      const timer = setInterval(() => {
+        setRestState(prev => {
+          if (!prev || prev.awaitReturnReminder) return prev;
+          if (prev.secondsLeft <= 1) {
+            playReadyChime();
+            voiceCoach.speak('30 second rest is complete. Come back to the screen and tap resume when ready.', true);
+            return { ...prev, secondsLeft: 0, awaitReturnReminder: true };
+          }
+          return { ...prev, secondsLeft: prev.secondsLeft - 1 };
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+
+    // Reminder loop every 8 seconds until user comes back to screen & clicks Resume
+    const reminderLoop = setInterval(() => {
+      playReadyChime();
+      voiceCoach.speak('Reminder: your 30 second rest is over. Please come back to the screen to start your next set.', true);
+    }, 8000);
+
+    return () => clearInterval(reminderLoop);
+  }, [restState?.completedSet, restState?.awaitReturnReminder]);
 
   // 2. Fetch available camera devices safely
   const refreshDevices = useCallback(async () => {
@@ -754,8 +874,8 @@ export default function LiveCoachSession({
                 lastLandmarksRef.current = null;
               }
 
-              // Real-time engine processFrame: passed real timestamp, video dimensions, and null on lost tracking
-              if (engineRef.current) {
+              // Real-time engine processFrame (paused during 30s rest, 3-set decision, or capacity stop)
+              if (engineRef.current && !isSessionPausedRef.current) {
                 engineRef.current.processFrame(
                   landmarksToDraw,
                   frameTimestamp,
@@ -834,10 +954,10 @@ export default function LiveCoachSession({
           } else if (isDemoStream) {
             // Simulation demo mode
             repCycleProgress = (repCycleProgress + 0.009) % 1;
-            renderSyntheticExerciseFrame(ctx, exercise.id, repCycleProgress, false);
-            landmarksToDraw = generateKinematicLandmarks(exercise.id, repCycleProgress, false);
+            renderSyntheticExerciseFrame(ctx, trackId, repCycleProgress, false);
+            landmarksToDraw = generateKinematicLandmarks(trackId, repCycleProgress, false);
 
-            if (engineRef.current) {
+            if (engineRef.current && !isSessionPausedRef.current) {
               engineRef.current.isCalibrated = true;
               engineRef.current.processFrame(landmarksToDraw, Math.round(nowMs), { videoWidth: 640, videoHeight: 480 });
             }
@@ -942,7 +1062,7 @@ export default function LiveCoachSession({
                 videoWidth: video?.videoWidth || 640,
                 videoHeight: video?.videoHeight || 480,
                 highlightedJoints,
-                exerciseId: exercise.id,
+                exerciseId: trackId,
                 depthPercentage: depthPercentageRef.current,
                 currentAngle: depthTelemetryRef.current?.currentAngle ?? liveAngleRef.current,
                 targetAngle: depthTelemetryRef.current?.targetAngle ?? 90,
@@ -1010,7 +1130,8 @@ export default function LiveCoachSession({
   }, [
     isCameraActive, 
     isDemoStream, 
-    exercise.id
+    exercise.id,
+    trackId
   ]);
 
   // Export diagnostic session telemetry (Requirement 8)
@@ -1104,11 +1225,10 @@ export default function LiveCoachSession({
     stopCamera();
     setIsAiEvaluating(true);
 
-    const totalReps = validReps + invalidReps;
     const validLedger = repsLedger.filter(Boolean);
     const avgScore = validLedger.length > 0
       ? Math.round(validLedger.reduce((sum, r) => sum + (r?.score ?? 0), 0) / validLedger.length)
-      : (validReps > 0 ? 94 : 85);
+      : (validReps > 0 ? 94 : 0);
 
     const allMistakes = [];
     const allGoodPoints = [];
@@ -1141,9 +1261,13 @@ export default function LiveCoachSession({
     onFinishWorkout({
       exerciseId: exercise.id,
       exerciseName: exercise.name,
-      durationSec: durationSec || 45,
-      repsCount: validReps || validLedger.filter(r => r?.isValid).length || 3,
-      validReps: validReps || (validLedger.length > 0 ? validLedger.filter(r => r?.isValid).length : 3),
+      sessionTimestamp: new Date().toISOString(),
+      durationSec: durationSec || 0,
+      repsCount: validReps,
+      validReps,
+      setsCompleted: Math.floor(validReps / REPS_PER_SET),
+      targetRepsPerSet: REPS_PER_SET,
+      capacityStopReason: capacityStopInfo ? `${capacityStopInfo.reasonTitle} — ${capacityStopInfo.reasonDetail}` : '',
       completedCleanReps: completedCleanReps || validLedger.filter(r => r?.category === 'completed_clean').length,
       completedImperfectReps: completedImperfectReps || validLedger.filter(r => r?.category === 'completed_imperfect').length,
       invalidReps: invalidReps || validLedger.filter(r => r?.category === 'incomplete').length,
@@ -1151,10 +1275,10 @@ export default function LiveCoachSession({
       accuracyScore: avgScore,
       trackingConfidence: trackingConfidence || 95,
       aiCoachReport: aiReport,
-      repsLedger: repsLedger.length > 0 ? repsLedger : undefined,
+      repsLedger,
       includeBackCheck,
-      correctCount: allGoodPoints.length || (includeBackCheck ? 5 : 3),
-      incorrectCount: allMistakes.length || 1,
+      correctCount: allGoodPoints.length,
+      incorrectCount: allMistakes.length,
       mistakesDetected: allMistakes.map(m => ({
         title: m,
         bodyPart: exercise.name,
@@ -1165,7 +1289,7 @@ export default function LiveCoachSession({
         howToCorrect: 'Follow real-time coach alignment cues.'
       })),
       recommendations: [
-        aiReport ? 'Review the OpenAI biomechanical evaluation above.' : 'Solid form maintained.',
+        capacityStopInfo ? capacityStopInfo.reasonDetail : (aiReport ? 'Review the biomechanical evaluation above.' : 'Current session telemetry saved accurately.'),
         includeBackCheck 
           ? 'Optional back observation showed solid spinal neutrality throughout.' 
           : 'Back observation is optional; enable it on your next set if desired.'
@@ -1212,113 +1336,95 @@ export default function LiveCoachSession({
   const stateBadge = getStateBadge();
 
   return (
-    <div className={`w-full mx-auto py-4 sm:py-5 animate-fade-in transition-all duration-300 ${
-      isBigScreen ? 'px-2 sm:px-4' : 'px-3 sm:px-6 lg:px-8'
-    }`}>
-      
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+    <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4 animate-fade-in">
+
+      {/* Clean Compact Top Header (High contrast over dark polygon backdrop) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => { stopCamera(); onBack(); }}
-            className="p-2.5 rounded-full bg-[#FFFFFF] hover:bg-[#F4F6FB] border border-[#DCE3F0] text-[#172554] transition-colors shadow-sm"
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white transition-colors shadow-sm cursor-pointer"
+            title="Back"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
-                Live Movement Coach
-              </span>
-              <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
-              <span className="text-[11px] font-medium text-[#475569]">
-                {isDemoStream ? '• Practice Simulation Mode' : '• Live Vision Tracking'}
+            <div className="flex items-center gap-2 text-[11px] font-semibold">
+              <span className="uppercase tracking-wider text-[#38BDF8]">Live Video Tracker</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] animate-pulse" />
+              <span className="text-slate-300">
+                {isDemoStream ? 'Simulation Mode' : 'Camera Vision Active'}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172554] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
               {exercise.name} Practice
             </h1>
           </div>
         </div>
 
-        {/* Right Controls: Timer, Big Screen Toggle, Debug HUD Toggle, Voice Toggle, Finish Button */}
-        <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
-          {/* Duration Counter */}
-          <div className="px-4 py-2 rounded-full bg-[#FFFFFF] border border-[#DCE3F0] text-xs font-mono font-bold text-[#172554] shadow-sm">
+        {/* Essential Top Controls Only */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="px-3.5 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-mono font-bold text-white">
             {formatTimer(durationSec)}
           </div>
 
-          {/* Live Analysis Debug Mode Toggle Button (Requirement 3) */}
           <button
-            onClick={() => setShowDebugHUD(!showDebugHUD)}
-            className={`px-3.5 py-2 rounded-full border text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 ${
-              showDebugHUD
-                ? 'bg-[#0F172A] border-[#0F172A] text-[#BBF7D0] shadow-md ring-1 ring-[#16A34A]'
-                : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#172554] hover:bg-[#F4F6FB]'
-            }`}
-            title="Toggle Live Pose Data Monitor with Joint Measurements & Telemetry Export"
-          >
-            <Activity className={`w-3.5 h-3.5 ${showDebugHUD ? 'text-[#16A34A]' : 'text-[#6D28D9]'}`} />
-            <span>{showDebugHUD ? 'LIVE DEBUG MODE: ON' : 'LIVE ANALYSIS DEBUG MODE'}</span>
-          </button>
-
-          {/* Make Screen Big / Standard Toggle */}
-          <button
-            onClick={() => setIsBigScreen(!isBigScreen)}
-            className={`px-4 py-2 rounded-full border text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 ${
-              isBigScreen
-                ? 'bg-[#6D28D9] border-[#6D28D9] text-white shadow-md'
-                : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#172554] hover:bg-[#F4F6FB]'
-            }`}
-            title={isBigScreen ? "Switch to Standard View" : "Make Screen Big (Expansive Studio View)"}
-          >
-            {isBigScreen ? <Minimize2 className="w-4 h-4 text-white" /> : <Maximize2 className="w-4 h-4 text-[#6D28D9]" />}
-            <span>{isBigScreen ? 'Standard View' : 'Make Screen Big'}</span>
-          </button>
-
-          {/* Export Session JSON Button */}
-          <button
-            onClick={exportSessionDataJSON}
-            className="px-3.5 py-2 rounded-full border border-[#DCE3F0] bg-[#FFFFFF] hover:bg-[#F4F6FB] text-xs font-bold text-[#172554] transition-all shadow-sm flex items-center gap-1.5"
-            title="Download recorded frame landmarks & angles as session JSON for offline replay and diagnostics"
-          >
-            <Download className="w-3.5 h-3.5 text-[#6D28D9]" />
-            <span className="hidden sm:inline">Export Session JSON</span>
-            <span className="sm:hidden">JSON</span>
-          </button>
-
-          {/* Voice Coach Toggle */}
-          <button
+            type="button"
             onClick={() => {
               const updated = { ...coachPrefs, voiceEnabled: !coachPrefs.voiceEnabled };
               setCoachPrefs(updated);
               saveCoachPreferences(updated);
             }}
-            className={`p-2.5 rounded-full border transition-all ${
+            className={`p-2 rounded-full border transition-all cursor-pointer ${
               coachPrefs.voiceEnabled
-                ? 'bg-[#EDE9FE] border-[#6D28D9] text-[#172554]'
-                : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#475569]'
+                ? 'bg-[#6D28D9]/40 border-[#A78BFA]/50 text-white'
+                : 'bg-white/10 border-white/15 text-slate-300 hover:text-white'
             }`}
-            title={coachPrefs.voiceEnabled ? "Mute voice coach" : "Enable voice coaching"}
+            title={coachPrefs.voiceEnabled ? 'Mute voice coach' : 'Enable voice coaching'}
           >
-            {coachPrefs.voiceEnabled ? <Volume2 className="w-4 h-4 text-[#6D28D9]" /> : <VolumeX className="w-4 h-4 text-[#475569]" />}
+            {coachPrefs.voiceEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
-          {/* Finish Session CTA */}
           <button
+            type="button"
+            onClick={() => {
+              if (isDualScreenOpen) {
+                setIsDualScreenOpen(false);
+                isDualScreenOpenRef.current = false;
+              } else {
+                setIsDualScreenOpen(true);
+                isDualScreenOpenRef.current = true;
+                setDualViewMode('split');
+                dualViewModeRef.current = 'split';
+                dualCameraClient.createSession(trackId, dualCameraSessionId);
+              }
+            }}
+            className={`px-3.5 py-2 rounded-full border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              isDualScreenOpen || isSecondaryConnected
+                ? 'bg-[#0284C7] border-[#38BDF8] text-white'
+                : 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+            }`}
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{isSecondaryConnected ? '2nd Cam Synced' : (isDualScreenOpen ? 'Close 2nd Cam' : '2nd Cam')}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleFinishAndSummarize}
             disabled={isAiEvaluating}
-            className="px-5 py-2.5 rounded-full font-bold text-xs bg-[#6D28D9] hover:bg-[#5B21B6] text-white shadow-md flex items-center gap-2 transition-all hover:scale-[1.02] disabled:opacity-50"
+            className="px-5 py-2 rounded-full font-extrabold text-xs btn-shimmer text-white shadow-lg flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer"
           >
             {isAiEvaluating ? (
               <>
-                <RefreshCw className="w-4 h-4 animate-spin text-white" />
-                <span>AI Biomechanical Review...</span>
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                <span>Summarizing...</span>
               </>
             ) : (
               <>
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Finish & Submit</span>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Finish &amp; Submit</span>
               </>
             )}
           </button>
@@ -1374,113 +1480,48 @@ export default function LiveCoachSession({
         </div>
       )}
 
-      {/* MAIN LIVE WORKSPACE */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        
-        {/* Main Camera Workspace: Full 12 cols in Big Screen or Dual-Screen mode; 8/9 cols in Single Screen */}
-        <div className={isBigScreen || isDualScreenOpen ? "lg:col-span-12 flex flex-col gap-4" : "lg:col-span-8 xl:col-span-9 flex flex-col gap-4"}>
-          
-          {/* Dual-Tab Studio Bar: Switch between Single Screen, Dual Side-by-Side Tabs, or Focus Tab */}
-          <div className="flex items-center justify-between px-3 sm:px-4 py-2.5 rounded-2xl bg-[#0F172A] border border-[#3D406E] text-white shadow-sm flex-wrap gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Tab 1: Primary Front Screen */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (isDualScreenOpen) {
-                    setDualViewMode(prev => prev === 'tab1' ? 'split' : 'tab1');
-                  }
-                }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
-                  !isDualScreenOpen || dualViewMode === 'split' || dualViewMode === 'tab1'
-                    ? 'bg-[#6D28D9] text-white shadow-sm'
-                    : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
-                }`}
-              >
-                <Monitor className="w-3.5 h-3.5" />
-                <span>Screen 1: {isDemoStream ? 'Simulation' : (facingMode === 'environment' ? 'Rear Cam' : 'Front Cam')}</span>
-                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
-              </button>
+      {/* MAIN LIVE COACHING WORKSPACE */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:min-h-[560px]">
 
-              {/* Tab 2: Secondary Back Screen (Separate Screen Tab) */}
-              {isDualScreenOpen ? (
+        {/* Camera Column */}
+        <div className={`${isDualScreenOpen ? 'lg:col-span-12' : 'lg:col-span-8 xl:col-span-9'} flex flex-col gap-3 min-h-0`}>
+
+          {/* Dual-Tab Studio Bar (ONLY shown when 2nd screen is opened) */}
+          {isDualScreenOpen && (
+            <div className="flex items-center justify-between px-3.5 py-2 rounded-2xl bg-[#0F172A] border border-white/15 text-white shadow-sm flex-wrap gap-2 shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setDualViewMode(prev => prev === 'tab1' ? 'split' : 'tab1')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                    dualViewMode === 'split' || dualViewMode === 'tab1'
+                      ? 'bg-[#6D28D9] text-white'
+                      : 'bg-white/10 text-slate-300'
+                  }`}
+                >
+                  <Monitor className="w-3.5 h-3.5" />
+                  <span>Screen 1: {isDemoStream ? 'Simulation' : (facingMode === 'environment' ? 'Rear Cam' : 'Front Cam')}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setDualViewMode(prev => prev === 'tab2' ? 'split' : 'tab2')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
                     dualViewMode === 'split' || dualViewMode === 'tab2'
-                      ? 'bg-[#0284C7] text-white shadow-sm'
-                      : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
+                      ? 'bg-[#0284C7] text-white'
+                      : 'bg-white/10 text-slate-300'
                   }`}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
-                  <span>Screen 2: Back View ({dualCameraSessionId})</span>
-                  {isSecondaryConnected ? (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#10B981]/25 text-[#6EE7B7] font-mono text-[10px]">
-                      ● {syncDeltaMs}ms
-                    </span>
-                  ) : (
-                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500/25 text-amber-300 text-[10px]">
-                      Pair Ready
-                    </span>
-                  )}
+                  <span>Screen 2: {dualCameraSessionId} {isSecondaryConnected ? `• ${syncDeltaMs}ms` : ''}</span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsDualScreenOpen(true);
-                    isDualScreenOpenRef.current = true;
-                    setDualViewMode('split');
-                    dualViewModeRef.current = 'split';
-                    dualCameraClient.createSession(exercise.id, dualCameraSessionId);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#0F172A] hover:bg-[#6D28D9] text-[#EDE9FE] hover:text-white border border-[#6D28D9]/50 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  title="Open a separate second screen beside Screen 1 for Phone #2"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add 2nd Screen (Dual Tab)</span>
-                </button>
-              )}
-            </div>
-
-            {/* Right Tab Layout Controls when Dual Screen is open */}
-            {isDualScreenOpen && (
-              <div className="flex items-center gap-1.5 flex-wrap">
+              </div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setDualViewMode('split')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    dualViewMode === 'split'
-                      ? 'bg-white text-[#0F172A] shadow-sm'
-                      : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
-                  }`}
-                  title="Show both screens side-by-side"
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${dualViewMode === 'split' ? 'bg-white text-[#0F172A]' : 'text-slate-300 hover:bg-white/10'}`}
                 >
-                  <Columns className="w-3.5 h-3.5" />
-                  <span>Side-by-Side</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDualViewMode('tab1')}
-                  className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    dualViewMode === 'tab1'
-                      ? 'bg-white text-[#0F172A] shadow-sm'
-                      : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
-                  }`}
-                >
-                  Tab 1 Only
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDualViewMode('tab2')}
-                  className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    dualViewMode === 'tab2'
-                      ? 'bg-white text-[#0F172A] shadow-sm'
-                      : 'bg-[#0F172A] hover:bg-[#313461] text-[#C5C8E6]'
-                  }`}
-                >
-                  Tab 2 Only
+                  Split
                 </button>
                 <button
                   type="button"
@@ -1488,26 +1529,21 @@ export default function LiveCoachSession({
                     setIsDualScreenOpen(false);
                     isDualScreenOpenRef.current = false;
                   }}
-                  className="p-1.5 rounded-xl bg-[#0F172A] hover:bg-red-500/20 text-slate-300 hover:text-red-300 transition-colors cursor-pointer"
-                  title="Close 2nd Screen tab"
+                  className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
                   aria-label="Close 2nd Screen tab"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
-          {/* Dual Camera Layout Container (Side-by-Side 2-column grid in Dual Split mode) */}
-          <div className={isDualScreenOpen && dualViewMode === 'split' ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch" : "w-full"}>
-            
-            {/* SCREEN 1: FRONT CAMERA (PRIMARY VIEW — clean, full-size, never embeds Screen 2 inside it) */}
-            <div className={`relative w-full rounded-3xl overflow-hidden bg-[#0F172A] border border-[#DCE3F0] shadow-lg flex items-center justify-center transition-all duration-300 ${
+          {/* Dual Camera Layout Container */}
+          <div className={`flex-1 min-h-0 ${isDualScreenOpen && dualViewMode === 'split' ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch' : 'flex flex-col'}`}>
+
+            {/* SCREEN 1: FRONT CAMERA */}
+            <div className={`relative w-full min-h-[380px] lg:min-h-[540px] aspect-video lg:aspect-auto flex-1 rounded-3xl overflow-hidden bg-[#0A0E17] border border-[#38BDF8]/25 shadow-2xl flex items-center justify-center ${
               isDualScreenOpen && dualViewMode === 'tab2' ? 'hidden' : ''
-            } ${
-              isBigScreen 
-                ? 'h-[78vh] min-h-[600px]' 
-                : (isDualScreenOpen && dualViewMode === 'split' ? 'min-h-[460px] lg:h-[62vh]' : 'min-h-[500px] lg:h-[68vh] xl:h-[72vh]')
             }`}>
             
             {/* The Video Element - ALWAYS mounted to avoid null refs; hidden in demo simulation mode */}
@@ -1553,49 +1589,10 @@ export default function LiveCoachSession({
               </div>
             )}
 
-            {/* Top Watermark / Status Badges */}
-            <div className="absolute top-4 left-4 right-36 sm:right-44 z-20 flex flex-wrap items-center gap-2">
-              <div className="px-3 py-1 rounded-full bg-[#FFFFFF]/95 backdrop-blur-sm border border-[#DCE3F0] text-xs font-semibold text-[#172554] shadow-sm flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
-                <span>{isDemoStream ? 'Simulation Active' : (facingMode === 'environment' ? 'Rear Camera Active' : 'Front Camera Active')}</span>
-              </div>
-
-              {/* Quick Add 2nd Screen Pill when Dual Tab isn't open yet */}
-              {!isDualScreenOpen && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsDualScreenOpen(true);
-                    isDualScreenOpenRef.current = true;
-                    setDualViewMode('split');
-                    dualViewModeRef.current = 'split';
-                    dualCameraClient.createSession(exercise.id, dualCameraSessionId);
-                  }}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-[#EDE9FE]/95 hover:bg-[#DDD6FE] text-[#6D28D9] border border-[#DDD6FE] shadow-sm transition-all flex items-center gap-1.5 cursor-pointer touch-manipulation min-h-[32px]"
-                  title="Open a separate 2nd screen next to Screen 1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add 2nd Screen</span>
-                </button>
-              )}
-
-              {/* Touch-Friendly Switch Camera Button directly on live camera view */}
-              {!isDemoStream && (
-                <button
-                  type="button"
-                  onClick={handleSwitchCamera}
-                  disabled={isLoadingCamera}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-[#FFFFFF]/95 hover:bg-[#F4F6FB] active:scale-95 border border-[#DCE3F0] text-[#172554] shadow-sm transition-all flex items-center gap-1.5 touch-manipulation min-h-[32px] cursor-pointer"
-                  title={`Switch to ${facingMode === 'user' ? 'rear' : 'front'} camera`}
-                  aria-label="Switch camera"
-                >
-                  <SwitchCamera className={`w-3.5 h-3.5 text-[#6D28D9] ${isLoadingCamera ? 'animate-spin' : ''}`} />
-                  <span>{facingMode === 'user' ? 'Switch to Rear' : 'Switch to Front'}</span>
-                </button>
-              )}
-
-              {/* Mode Toggle Pill */}
+            {/* Clean Top-Left Corner Pills (Non-cluttered, never overlaps top-right rep badge) */}
+            <div className="absolute top-3.5 left-3.5 z-20 flex flex-wrap items-center gap-2 max-w-[calc(100%-12rem)]">
               <button
+                type="button"
                 onClick={() => {
                   if (isDemoStream) {
                     startCamera(selectedDeviceId, facingMode);
@@ -1603,51 +1600,63 @@ export default function LiveCoachSession({
                     startDemoSimulation();
                   }
                 }}
-                className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFFFFF]/90 hover:bg-[#F4F6FB] border border-[#DCE3F0] text-[#172554] shadow-sm transition-all"
-                title="Toggle between live camera and simulated demonstration"
+                className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/20 text-white shadow-sm transition-all cursor-pointer"
               >
-                {isDemoStream ? '📷 Switch to Live Camera' : '🎬 Practice Simulation'}
+                {isDemoStream ? '📷 Live Cam' : '🎬 Sim Mode'}
               </button>
 
-              {/* State Machine Status Badge */}
-              <div className={`px-3 py-1 rounded-full text-xs font-extrabold border shadow-sm ${stateBadge.color}`}>
-                <span>{stateBadge.label}</span>
-              </div>
+              {!isDemoStream && (
+                <button
+                  type="button"
+                  onClick={handleSwitchCamera}
+                  disabled={isLoadingCamera}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/20 text-white shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+                >
+                  <SwitchCamera className={`w-3 h-3 text-[#38BDF8] ${isLoadingCamera ? 'animate-spin' : ''}`} />
+                  <span>{facingMode === 'user' ? 'Rear' : 'Front'}</span>
+                </button>
+              )}
 
-              {/* Sleek Non-Intrusive Calibration Pill (Replaces the big blocking modal card!) */}
               {!isCalibrated && (
-                <div className="px-3.5 py-1 rounded-full bg-[#FFF8E1]/95 backdrop-blur-md border border-[#FFE082] text-xs font-bold text-[#D97706] shadow-sm flex items-center gap-1.5 animate-pulse">
-                  <Compass className="w-3.5 h-3.5 text-[#D97706]" />
-                  <span>{calibrationData.primaryMessage}</span>
-                  <button
-                    onClick={() => {
-                      setIsCalibrated(true);
-                      if (engineRef.current) {
-                        engineRef.current.isCalibrated = true;
-                        engineRef.current.transitionTo(ExerciseStates.READY, 'Starting position confirmed! Begin practice.');
-                      }
-                      playReadyChime();
-                    }}
-                    className="ml-1.5 px-2.5 py-0.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-[10px] font-bold shadow-sm transition-transform active:scale-95"
-                    title="Lock starting posture and begin tracking"
-                  >
-                    Start Practice
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCalibrated(true);
+                    if (engineRef.current) {
+                      engineRef.current.isCalibrated = true;
+                      engineRef.current.transitionTo(ExerciseStates.READY, 'Starting position confirmed! Begin practice.');
+                    }
+                    playReadyChime();
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-extrabold shadow-md flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Compass className="w-3 h-3" />
+                  <span>Start Practice</span>
+                </button>
               )}
             </div>
 
-            {/* Compact ~2% On-Screen Live Rep Counter HUD (Top-Right of Screen 1) */}
+            {/* Clean Bottom-Left Live AI Coach Cue Overlay */}
+            {coachMessage && (
+              <div className="hidden sm:flex absolute bottom-3.5 left-3.5 z-20 max-w-[55%] items-center gap-2 px-3.5 py-2 rounded-2xl bg-black/60 backdrop-blur-md border border-white/15 text-white shadow-lg pointer-events-none">
+                <Sparkles className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                <span className="text-[11px] font-semibold leading-snug truncate">
+                  {coachMessage}
+                </span>
+              </div>
+            )}
+
+            {/* Compact ~2% On-Screen Live Rep & Set Counter HUD (Top-Right of Screen 1) */}
             <div
-              className="absolute top-4 right-4 z-20 pointer-events-none select-none bg-[#0F1020]/75 backdrop-blur-md border border-white/20 rounded-2xl px-3 py-2 shadow-xl flex items-center gap-2.5 text-white"
-              aria-label="Live repetition count on screen"
+              className="absolute top-4 right-4 z-20 pointer-events-none select-none bg-[#0F1020]/80 backdrop-blur-md border border-white/20 rounded-2xl px-3.5 py-2 shadow-xl flex items-center gap-3 text-white"
+              aria-label="Live repetition and set count on screen"
             >
-              <div className="text-center pr-2 border-r border-white/15">
+              <div className="text-center pr-2.5 border-r border-white/15">
                 <span className="text-2xl sm:text-3xl font-black leading-none tabular-nums block text-white">
                   {validReps}
                 </span>
                 <span className="text-[9px] font-bold uppercase tracking-widest text-[#BBF7D0] block mt-0.5">
-                  REPS
+                  SET {Math.min(STANDARD_SETS + extraSetsAdded, Math.floor(validReps / REPS_PER_SET) + 1)}/{STANDARD_SETS + extraSetsAdded} • {(validReps % REPS_PER_SET)}/12
                 </span>
               </div>
               <div className="flex flex-col gap-0.5 text-[10px] font-bold leading-tight">
@@ -1660,6 +1669,132 @@ export default function LiveCoachSession({
                 </span>
               </div>
             </div>
+
+            {/* 1. 30-SECOND REST & RETURN-TO-SCREEN REMINDER OVERLAY */}
+            {restState && !capacityStopInfo && (
+              <div className="absolute inset-0 z-40 bg-[#070B14]/88 backdrop-blur-md flex items-center justify-center p-5 animate-fade-in">
+                <div className="w-full max-w-md rounded-3xl bg-[#0F172A] border border-[#38BDF8]/40 p-6 sm:p-7 text-center text-white shadow-2xl space-y-4">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[11px] font-black uppercase tracking-wider text-[#38BDF8]">
+                    Set {restState.completedSet} Complete (12 {exercise.name}s)
+                  </span>
+
+                  {restState.awaitReturnReminder ? (
+                    <>
+                      <div className="w-16 h-16 rounded-full bg-[#F59E0B]/20 border-2 border-[#F59E0B] text-[#FCD34D] mx-auto flex items-center justify-center animate-pulse font-black text-xl">
+                        !
+                      </div>
+                      <h3 className="text-2xl font-black text-white">
+                        30s Rest Complete — Come Back to Screen!
+                      </h3>
+                      <p className="text-xs sm:text-sm text-amber-200 leading-relaxed">
+                        Reminder active: step back into camera view and tap below to start Set {restState.completedSet + 1} of {STANDARD_SETS + extraSetsAdded}.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextSet = restState.completedSet + 1;
+                          setRestState(null);
+                          setCoachMessage(`Set ${nextSet} started! Complete 12 clean reps.`);
+                        }}
+                        className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#16A34A] text-white font-extrabold text-sm shadow-lg cursor-pointer"
+                      >
+                        I&apos;m Back — Start Set {restState.completedSet + 1}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-5xl sm:text-6xl font-black tabular-nums text-[#38BDF8]">
+                        {restState.secondsLeft}s
+                      </div>
+                      <h3 className="text-xl font-black text-white">
+                        Take a 30-Second Rest
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        Catch your breath and relax your legs. We will remind you as soon as 30 seconds end until you return to the screen.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setRestState(null)}
+                        className="w-full py-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white cursor-pointer"
+                      >
+                        Back Early — Resume Set {restState.completedSet + 1}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 2. AFTER 3 SETS: ASK FOR EXTRA SET OR VIEW SUMMARY */}
+            {threeSetPromptOpen && !capacityStopInfo && (
+              <div className="absolute inset-0 z-40 bg-[#070B14]/88 backdrop-blur-md flex items-center justify-center p-5 animate-fade-in">
+                <div className="w-full max-w-md rounded-3xl bg-[#0F172A] border border-[#6D28D9]/60 p-6 sm:p-7 text-center text-white shadow-2xl space-y-4">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#16A34A]/20 border border-[#16A34A]/50 text-[11px] font-black uppercase tracking-wider text-[#4ADE80]">
+                    3 Sets Complete • 36 Reps Finished
+                  </span>
+                  <h3 className="text-2xl font-black text-white">
+                    Great Job Finishing 3 Sets!
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    Would you like to view your {exercise.name} result summary now, or take a 30-second rest and push 1 extra set (+12 reps)?
+                  </p>
+                  <div className="flex flex-col gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setThreeSetPromptOpen(false);
+                        handleFinishAndSummarize();
+                      }}
+                      className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#0EA5E9] via-[#6D28D9] to-[#F59E0B] text-white font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer"
+                    >
+                      Finish &amp; View This Session&apos;s Result
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setThreeSetPromptOpen(false);
+                        setExtraSetsAdded(prev => prev + 1);
+                        setRestState({
+                          completedSet: STANDARD_SETS,
+                          secondsLeft: REST_SECONDS,
+                          awaitReturnReminder: false
+                        });
+                      }}
+                      className="w-full py-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white cursor-pointer"
+                    >
+                      Do Extra Set (+12 Reps after 30s Rest)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 3. OVER-CAPACITY / FATIGUE SAFETY STOP & REASON OVERLAY */}
+            {capacityStopInfo && (
+              <div className="absolute inset-0 z-50 bg-[#1A080C]/92 backdrop-blur-md flex items-center justify-center p-5 animate-fade-in">
+                <div className="w-full max-w-md rounded-3xl bg-[#1F0B10] border-2 border-[#EF4444] p-6 sm:p-7 text-center text-white shadow-2xl space-y-4">
+                  <div className="w-14 h-14 rounded-full bg-[#EF4444]/20 border-2 border-[#EF4444] text-[#FCA5A5] mx-auto flex items-center justify-center">
+                    <StopCircle className="w-7 h-7" />
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EF4444] text-white text-[10px] font-black uppercase tracking-wider">
+                    Safety Stop • Over Capacity
+                  </span>
+                  <h3 className="text-xl sm:text-2xl font-black text-white">
+                    {capacityStopInfo.reasonTitle}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-red-100 leading-relaxed bg-black/25 border border-[#EF4444]/40 rounded-2xl p-3.5 text-left">
+                    <strong>Reason:</strong> {capacityStopInfo.reasonDetail}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleFinishAndSummarize}
+                    className="w-full py-3.5 rounded-full bg-white text-[#172554] hover:bg-slate-100 font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer"
+                  >
+                    Stop &amp; Show This Session&apos;s Result
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Live Pose Data Monitor Panel (Requirements 3 & 8) */}
             {showDebugHUD && (
@@ -1899,52 +2034,49 @@ export default function LiveCoachSession({
               </div>
             )}
 
-            {/* Overlay toggle buttons (Minimal default, opt-in Target Ghost & Advanced HUD) */}
-            <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2">
+            {/* Compact Overlay Toggles (Bottom-Right) */}
+            <div className="absolute bottom-3.5 right-3.5 z-20 flex items-center gap-1.5">
               <button
+                type="button"
                 onClick={() => setShowGhostTarget(!showGhostTarget)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border backdrop-blur-sm shadow-sm transition-all ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border backdrop-blur-md transition-all cursor-pointer ${
                   showGhostTarget
-                    ? 'bg-[#EDE9FE]/95 border-[#6D28D9] text-[#172554]'
-                    : 'bg-[#FFFFFF]/70 border-[#DCE3F0] text-[#475569]'
+                    ? 'bg-[#6D28D9] border-[#A78BFA] text-white'
+                    : 'bg-black/55 border-white/20 text-white/80 hover:text-white'
                 }`}
-                title="Toggle Target Ghost Exoskeleton (Benchmark Right Position)"
               >
-                {showGhostTarget ? '🎯 Target Ghost: ON' : '🎯 Target Ghost: OFF'}
+                Ghost: {showGhostTarget ? 'ON' : 'OFF'}
               </button>
 
               <button
+                type="button"
                 onClick={() => setShowAdvancedOverlay(!showAdvancedOverlay)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border backdrop-blur-sm shadow-sm transition-all ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border backdrop-blur-md transition-all cursor-pointer ${
                   showAdvancedOverlay
-                    ? 'bg-[#EDE9FE]/95 border-[#6D28D9] text-[#172554]'
-                    : 'bg-[#FFFFFF]/70 border-[#DCE3F0] text-[#475569]'
+                    ? 'bg-[#6D28D9] border-[#A78BFA] text-white'
+                    : 'bg-black/55 border-white/20 text-white/80 hover:text-white'
                 }`}
-                title="Toggle on-video angle & depth HUD overlay"
               >
-                {showAdvancedOverlay ? '📊 HUD & Angles: ON' : '📊 HUD & Angles: OFF'}
+                Angles: {showAdvancedOverlay ? 'ON' : 'OFF'}
               </button>
 
               <button
+                type="button"
                 onClick={() => setShowSkeleton(!showSkeleton)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border backdrop-blur-sm shadow-sm transition-all ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border backdrop-blur-md transition-all cursor-pointer ${
                   showSkeleton
-                    ? 'bg-[#FFFFFF]/90 border-[#6D28D9] text-[#172554]'
-                    : 'bg-[#FFFFFF]/70 border-[#DCE3F0] text-[#475569]'
+                    ? 'bg-[#16A34A] border-[#4ADE80] text-white'
+                    : 'bg-black/55 border-white/20 text-white/80 hover:text-white'
                 }`}
               >
-                {showSkeleton ? 'User Skeleton: ON' : 'User Skeleton: OFF'}
+                Skeleton: {showSkeleton ? 'ON' : 'OFF'}
               </button>
             </div>
           </div>
 
-          {/* SCREEN 2: DEDICATED SEPARATE BACK CAMERA SCREEN (Phone #2 Dual Tab - Never inside Screen 1) */}
+          {/* SCREEN 2: DEDICATED SEPARATE BACK CAMERA SCREEN (Only shown when opened) */}
           {isDualScreenOpen && dualViewMode !== 'tab1' && (
-            <div className={`relative w-full rounded-3xl overflow-hidden bg-[#0F172A] border-2 border-[#38BDF8]/45 shadow-xl flex flex-col justify-between transition-all duration-300 ${
-              isBigScreen || dualViewMode === 'tab2'
-                ? 'h-[78vh] min-h-[600px]'
-                : 'min-h-[460px] lg:h-[62vh]'
-            }`}>
+            <div className="relative w-full h-full min-h-[380px] rounded-3xl overflow-hidden bg-[#0F172A] border border-[#38BDF8]/45 shadow-xl flex flex-col justify-between">
               
               {/* Screen 2 Top Header Bar */}
               <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900/95 border-b border-slate-800 text-white select-none z-10 flex-wrap gap-2">
@@ -1986,7 +2118,7 @@ export default function LiveCoachSession({
                       type="button"
                       onClick={() => {
                         setIsDualCameraModalOpen(true);
-                        dualCameraClient.createSession(exercise.id, dualCameraSessionId);
+                        dualCameraClient.createSession(trackId, dualCameraSessionId);
                       }}
                       className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition-colors flex items-center gap-1 cursor-pointer"
                       title="Open Server URL & Fullscreen QR Options"
@@ -2035,7 +2167,7 @@ export default function LiveCoachSession({
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-center gap-5 bg-slate-900/80 border border-slate-700/70 p-4 sm:p-5 rounded-3xl shadow-2xl w-full justify-center">
-                      <div className="bg-white p-2 rounded-2xl shrink-0 shadow-md">
+                      <div className="bg-white qr-light-box p-2 rounded-2xl shrink-0 shadow-md">
                         {inlineQrUrl ? (
                           <img src={inlineQrUrl} alt="Scan with Phone #2" className="w-32 h-32 rounded-xl" />
                         ) : (
@@ -2094,521 +2226,161 @@ export default function LiveCoachSession({
 
             </div>
           )}
+          </div>
         </div>
 
-          {/* Live Real-time AI Coach Cue + Camera Controls Row */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
-            {coachMessage && (
-              <div className="xl:col-span-5 calm-card p-3 sm:p-3.5 flex items-center gap-3 border border-[#DCE3F0] shadow-sm animate-fade-in">
-                <div className="w-8 h-8 rounded-full bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center shrink-0 shadow-sm">
-                  <Sparkles className="w-4 h-4 text-[#6D28D9]" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="text-[10px] font-bold text-[#6D28D9] uppercase tracking-wider block">
-                    AI Real-Time Coach Cue
+        {/* Clean Single-Screen Right Sidebar (2 Balanced Cards — Fits Full Viewport) */}
+        {!isDualScreenOpen && (
+          <div className="lg:col-span-4 xl:col-span-3 flex flex-col gap-3.5 h-full min-h-0">
+
+            {/* Card 1: Sets, Reps & Depth Gauge */}
+            <div className="calm-card p-5 flex flex-col justify-between gap-3 shrink-0">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+                  Set {Math.min(STANDARD_SETS + extraSetsAdded, Math.floor(validReps / REPS_PER_SET) + 1)} of {STANDARD_SETS + extraSetsAdded}
+                </span>
+                <span className="text-[11px] font-mono font-bold text-[#6D28D9] bg-[#EDE9FE] px-2.5 py-0.5 rounded-full">
+                  {isSquatExercise ? `Depth: ${depthPercentage}%` : `Angle: ${liveAngle ?? 160}°`}
+                </span>
+              </div>
+
+              <div className="flex items-baseline justify-between">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-5xl font-black text-[#172554] tabular-nums tracking-tight">
+                    {validReps}
                   </span>
-                  <p className="text-xs sm:text-sm font-semibold text-[#172554] leading-snug">
-                    {coachMessage}
-                  </p>
+                  <span className="text-xs font-semibold text-[#16A34A]">
+                    / {(STANDARD_SETS + extraSetsAdded) * REPS_PER_SET} reps
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#16A34A]">✓ {completedCleanReps}</span>
+                  {completedImperfectReps > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#FFF8E1] text-[#D97706]">⚠ {completedImperfectReps}</span>
+                  )}
                 </div>
               </div>
-            )}
 
-            {/* Camera Switcher & Status Bar */}
-            <div className={`${coachMessage ? 'xl:col-span-7' : 'xl:col-span-12'} calm-surface p-3 rounded-2xl flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#475569]`}>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#6D28D9] shrink-0" />
-                <span className="font-medium text-[#172554]">
-                  {isSecondaryConnected
-                    ? `Dual Tracking Active (${dualCameraSessionId})`
-                    : isDualScreenOpen
-                      ? 'Dual Tab Ready — Pair Phone #2'
-                      : isSquatExercise
-                        ? 'Front View (Hip Depth)'
-                        : isStandingExercise
-                          ? `Front View (${exercise.name})`
-                          : 'Side Profile (Elbow Angle)'}
-                </span>
+              {/* Clean Live Depth / Motion Bar */}
+              <div className="space-y-1">
+                <div className="flex justify-between text-[11px] font-semibold text-[#475569]">
+                  <span>Motion Range</span>
+                  <span className={depthPercentage >= 70 ? 'text-[#16A34A]' : 'text-[#6D28D9]'}>
+                    {depthPercentage}% / 100%
+                  </span>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-[#F4F6FB] overflow-hidden border border-[#DCE3F0]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-150 ${
+                      depthPercentage >= 70 ? 'bg-[#16A34A]' : depthPercentage >= 30 ? 'bg-[#D97706]' : 'bg-[#6D28D9]'
+                    }`}
+                    style={{ width: `${depthPercentage}%` }}
+                  />
+                </div>
               </div>
 
-              {/* Device Switcher / Reconnect Actions */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsDualScreenOpen(true);
-                    isDualScreenOpenRef.current = true;
-                    setDualViewMode('split');
-                    dualViewModeRef.current = 'split';
-                    dualCameraClient.createSession(exercise.id, dualCameraSessionId);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-full font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 touch-manipulation min-h-[34px] cursor-pointer ${
-                    isSecondaryConnected
-                      ? 'bg-[#16A34A] hover:bg-[#15803D] text-white'
-                      : 'bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#6D28D9]'
-                  }`}
-                  title="Open 2nd camera screen / pair Phone #2"
-                >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  <span>{isSecondaryConnected ? `Phone #2 Synced` : (isDualScreenOpen ? '2nd Screen Open' : 'Add 2nd Screen')}</span>
-                </button>
+              <div className="pt-2 border-t border-[#DCE3F0] flex items-center justify-between text-[11px]">
+                <span className="text-[#475569] font-medium">{stateBadge.label}</span>
+                <span className={trackingConfidence >= 60 ? 'text-[#16A34A] font-bold' : 'text-[#D97706] font-bold'}>
+                  Vision {trackingConfidence}%
+                </span>
+              </div>
+            </div>
 
-                {!isDemoStream && (
-                  <button
-                    type="button"
-                    onClick={handleSwitchCamera}
-                    disabled={isLoadingCamera}
-                    className="px-3.5 py-1.5 rounded-full bg-[#6D28D9] hover:bg-[#5B21B6] active:scale-95 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 touch-manipulation min-h-[34px] cursor-pointer"
-                    title={`Switch to ${facingMode === 'user' ? 'rear' : 'front'} camera`}
-                    aria-label="Switch camera"
-                  >
-                    <SwitchCamera className={`w-3.5 h-3.5 ${isLoadingCamera ? 'animate-spin' : ''}`} />
-                    <span>Switch ({facingMode === 'user' ? 'Rear' : 'Front'})</span>
-                  </button>
-                )}
+            {/* Card 2: Live Form Checks + Recent Rep Feed + Utility Actions */}
+            <div className="calm-card p-5 flex-1 min-h-0 flex flex-col justify-between gap-3 overflow-y-auto">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[#172554] uppercase tracking-wider">
+                    Live Form Checks
+                  </span>
+                  <span className="text-[10px] text-[#16A34A] font-bold px-2 py-0.5 rounded-full bg-[#DCFCE7]">
+                    Active
+                  </span>
+                </div>
 
-                {availableDevices.length > 1 && (
-                  <div className="flex items-center gap-1.5 bg-[#FFFFFF] px-2.5 py-1 rounded-full border border-[#DCE3F0]">
-                    <SwitchCamera className="w-3.5 h-3.5 text-[#6D28D9]" />
-                    <select
-                      value={selectedDeviceId}
-                      onChange={(e) => {
-                        const newDevId = e.target.value;
-                        setSelectedDeviceId(newDevId);
-                        const chosen = availableDevices.find(d => d.deviceId === newDevId);
-                        const lbl = (chosen?.label || '').toLowerCase();
-                        const isBack = ['back', 'rear', 'environment', 'outer'].some(k => lbl.includes(k));
-                        const isFront = ['front', 'user', 'selfie', 'facetime'].some(k => lbl.includes(k));
-                        const newFacing = isBack ? 'environment' : (isFront ? 'user' : facingMode);
-                        startCamera(newDevId, newFacing);
-                      }}
-                      className="bg-transparent text-[11px] font-semibold text-[#172554] focus:outline-none cursor-pointer max-w-[140px]"
+                <div className="space-y-1.5">
+                  {Object.entries(frontChecklist).map(([key, item]) => (
+                    <div
+                      key={key}
+                      className="px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#DCE3F0] flex items-center justify-between gap-2"
                     >
-                      {availableDevices.map(dev => (
-                        <option key={dev.deviceId} value={dev.deviceId}>
-                          {dev.label || `Camera ${dev.deviceId.slice(0, 4)}`}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <button
-                  onClick={() => startCamera(selectedDeviceId, facingMode)}
-                  className="px-3 py-1.5 rounded-full bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] font-semibold text-[11px] transition-colors cursor-pointer"
-                >
-                  Reconnect
-                </button>
-
-                <button
-                  onClick={startDemoSimulation}
-                  className="px-3 py-1.5 rounded-full bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] font-semibold text-[11px] transition-colors cursor-pointer"
-                >
-                  Demo Clip
-                </button>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Right Side Panel (Single Mode) OR Full-Width 4-Column Studio Dashboard (Dual Screen / Big Screen) */}
-        <div className={isBigScreen || isDualScreenOpen
-          ? "lg:col-span-12 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch"
-          : "lg:col-span-4 xl:col-span-3 flex flex-col gap-3.5"
-        }>
-          
-          {/* ========================================================================= */}
-          {/* REPETITION COUNTER CARD (VALID REPS VS INVALID REPS BREAKDOWN)            */}
-          {/* ========================================================================= */}
-          <div className="calm-card p-5 text-center flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
-                Verified Repetitions
-              </span>
-              {liveAngle !== null && (
-                <span className="text-[11px] font-mono font-bold text-[#6D28D9] bg-[#EDE9FE] px-2 py-0.5 rounded-full">
-                  {isSquatExercise ? `Hip Depth: ${liveAngle}%` : `Elbow: ${liveAngle}°`}
-                </span>
-              )}
-            </div>
-
-            {/* Big Valid Rep Counter */}
-            <div className="flex items-baseline justify-center gap-2 my-2">
-              <span className="text-6xl font-black font-sans text-[#172554] tracking-tight">
-                {validReps}
-              </span>
-              <span className="text-sm font-semibold text-[#16A34A]">valid reps</span>
-            </div>
-
-            {/* Valid vs Invalid Rep Breakdown Pills (4-Category Repetition Breakdown) */}
-            <div className="flex items-center justify-center gap-1.5 flex-wrap mt-1 mb-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#16A34A] border border-[#BBF7D0]">
-                ✓ {completedCleanReps} Optimal
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF8E1] text-[#D97706] border border-[#FFE082]">
-                ⚠ {completedImperfectReps} Imperfect
-              </span>
-              {invalidReps > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]">
-                  ✕ {invalidReps} Incomplete
-                </span>
-              )}
-              {rejectedCount > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F3F4F6] text-[#475569] border border-[#E5E7EB]">
-                  🚫 {rejectedCount} Rejected
-                </span>
-              )}
-            </div>
-
-            {/* Dynamic Movement State Machine Pill */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#F4F6FB] border border-[#DCE3F0] text-[#172554] mt-1">
-              <span className={`w-2 h-2 rounded-full ${
-                engineState.includes('BOTTOM') || engineState.includes('REPETITION_COMPLETED') || engineState.includes('REP_COMPLETED')
-                  ? 'bg-[#16A34A] animate-ping' 
-                  : engineState.includes('GOING') || engineState.includes('LOWERING') || engineState.includes('RISING')
-                    ? 'bg-[#D97706]' 
-                    : 'bg-[#6D28D9]'
-              }`} />
-              <span>State: {engineState.replace(/_/g, ' ')}</span>
-            </div>
-
-            {/* Calibration & Tracking Status */}
-            <div className="mt-3 pt-3 border-t border-[#DCE3F0] text-xs flex items-center justify-between">
-              <span className="text-[#475569]">Vision Confidence:</span>
-              <strong className={trackingConfidence >= 60 ? "text-[#16A34A]" : "text-[#D97706]"}>
-                {trackingConfidence}% ({isCalibrated ? "Calibrated" : "Calibrating..."})
-              </strong>
-            </div>
-
-            {/* Coaching Form Hint */}
-            <p className="text-[11px] text-[#475569] mt-2 leading-relaxed">
-              {exercise.id === 'pushups'
-                ? 'Every completed push-up counts as a repetition! Form adjustments (e.g. hip alignment or depth) give live cues and adjust your quality score without rejecting your repetition.'
-                : isSquatExercise
-                  ? 'Stand tall for 1–2 s to calibrate, then squat. Every full hip descent counts — form faults give coaching cues but never block counting.'
-                  : 'Move smoothly through the full range of motion and return to standing posture after each rep.'}
-            </p>
-          </div>
-
-          {/* DUAL EXOSKELETON LIVE DEPTH & GUIDANCE GAUGE CARD */}
-          <div className="calm-card p-5 flex flex-col gap-3">
-            <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-2">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-lg bg-[#EDE9FE] text-[#172554] flex items-center justify-center font-bold text-xs">
-                  🎯
-                </div>
-                <span className="text-xs font-bold text-[#172554] uppercase tracking-wider">
-                  {isSquatExercise ? 'Hip Descent Tracking' : 'Top & Bottom Benchmarks'}
-                </span>
-              </div>
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                depthPercentage >= 70
-                  ? 'bg-[#DCFCE7] text-[#16A34A] border-[#BBF7D0]'
-                  : depthPercentage >= 30
-                  ? 'bg-[#FFF8E1] text-[#D97706] border-[#FFE082]'
-                  : 'bg-[#F4F6FB] text-[#475569] border-[#DCE3F0]'
-              }`}>
-                {depthPercentage}% Depth
-              </span>
-            </div>
-
-            {/* Depth Progress Bar */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-[#475569]">Live Motion Range</span>
-                <span className={depthPercentage >= 70 ? "text-[#16A34A]" : "text-[#D97706]"}>
-                  {depthPercentage}% / 100%
-                </span>
-              </div>
-              <div className="w-full h-3 rounded-full bg-[#F4F6FB] overflow-hidden p-0.5 border border-[#DCE3F0]">
-                <div
-                  className={`h-full rounded-full transition-all duration-150 ${
-                    depthPercentage >= 70
-                      ? 'bg-[#16A34A]'
-                      : depthPercentage >= 30
-                      ? 'bg-[#D97706]'
-                      : 'bg-[#6D28D9]'
-                  }`}
-                  style={{ width: `${depthPercentage}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Joint Angle Guidance Telemetry */}
-            <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-              <div className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0]">
-                <span className="text-[10px] text-[#475569] block font-medium">
-                  {isSquatExercise ? 'Hip Descent Depth' : 'Your Joint Position'}
-                </span>
-                <span className="text-sm font-bold text-[#172554]">
-                  {isSquatExercise
-                    ? `${depthTelemetry.currentAngle ?? liveAngle ?? 0}%`
-                    : `${depthTelemetry.currentAngle || liveAngle || 160}°`}
-                </span>
-                <span className="text-[10px] text-[#475569] block">
-                  ({depthTelemetry.jointLabel || (isSquatExercise ? 'Hip Depth' : 'Elbow')})
-                </span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-[#EDE9FE]/40 border border-[#EDE9FE]">
-                <span className="text-[10px] text-[#6D28D9] block font-medium">Target Depth</span>
-                <span className="text-sm font-bold text-[#6D28D9]">
-                  {isSquatExercise
-                    ? `${depthTelemetry.targetAngle || 100}%`
-                    : `${depthTelemetry.targetAngle || 90}°`}
-                </span>
-                <span className="text-[10px] text-[#6D28D9] block">
-                  {isSquatExercise
-                    ? `(${depthTelemetry.needToBend ?? 0}% more depth needed)`
-                    : `(Bend ${depthTelemetry.needToBend || 0}° more)`}
-                </span>
-              </div>
-            </div>
-
-            {/* Dynamic Status / Action Cue */}
-            <div className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0] text-xs flex items-center gap-2">
-              <div className={`w-2 h-2 rounded-full shrink-0 ${
-                depthPercentage >= 70 ? 'bg-[#16A34A] animate-ping' : 'bg-[#D97706]'
-              }`} />
-              <span className="text-[#172554] font-medium leading-tight">
-                {depthPercentage >= 70 && (engineState.includes('BOTTOM') || engineState.includes('ASCENDING') || engineState.includes('REP_COUNTED'))
-                  ? (isSquatExercise
-                      ? '✓ Good squat depth! Drive back up to standing.'
-                      : '✓ Optimal bottom depth reached! Drive back up to lockout.')
-                  : isSquatExercise
-                    ? (engineState === 'TRACKING_LOST' || engineState === 'WAITING_FOR_POSITION' || !isPoseDetected)
-                      ? 'Step back so head to feet are visible.'
-                      : engineState === 'CALIBRATING'
-                        ? 'Stand tall and still for 1–2 seconds to calibrate…'
-                        : `Hip descent: ${depthPercentage}%. Squat lower to reach target depth.`
-                    : (engineState === 'TRACKING_PAUSED' || engineState === 'WAITING_FOR_START' || engineState === 'WAITING_FOR_POSITION' || !isPoseDetected)
-                      ? 'Step back so head to feet are visible in plank line.'
-                      : `You are at ${depthPercentage}%. Lower until joints align with target ghost.`}
-              </span>
-            </div>
-          </div>
-
-          {/* REAL-TIME REP-BY-REP LEDGER FEED */}
-          {repsLedger.length > 0 && (
-            <div className={`calm-card p-4 flex flex-col gap-2 max-h-56 overflow-y-auto animate-fade-in ${
-              isBigScreen || isDualScreenOpen ? 'md:col-span-2 xl:col-span-4 order-last' : ''
-            }`}>
-              <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-2">
-                <span className="text-xs font-bold text-[#172554] uppercase tracking-wider flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5 text-[#6D28D9]" />
-                  <span>Rep-by-Rep Record ({repsLedger.length})</span>
-                </span>
-                <span className="text-[10px] text-[#16A34A] font-semibold">Live Score</span>
-              </div>
-              <div className={isBigScreen || isDualScreenOpen ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2" : "space-y-1.5"}>
-                {repsLedger.filter(r => r != null && typeof r === 'object').slice().reverse().map((rep, idx) => {
-                  const repNum = rep?.repNumber ?? (repsLedger.length - idx);
-                  const score = rep?.score ?? 80;
-                  const title = (Array.isArray(rep?.goodPoints) && rep.goodPoints.length > 0)
-                    ? rep.goodPoints[0]
-                    : (rep?.feedback || (rep?.isValid ? 'Clean execution' : (rep?.reason || 'Incomplete range')));
-                  const depthLabel = isSquatExercise
-                    ? (rep?.peakAngle != null ? `${rep.peakAngle}% depth` : (rep?.maxDescentPct != null ? `${rep.maxDescentPct}% depth` : '0% depth'))
-                    : (rep?.peakAngle ? `${rep.peakAngle}°` : (rep?.peakDepthRatio ? `${Math.round(rep.peakDepthRatio * 100)}%` : '90°'));
-                  const duration = rep?.durationSec || '1.0';
-
-                  return (
-                    <div key={repNum} className="p-2.5 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0] flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-5 h-5 rounded-full font-bold text-[10px] flex items-center justify-center shrink-0 ${
-                          rep?.isValid ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FFF8E1] text-[#D97706]'
-                        }`}>
-                          #{repNum}
-                        </span>
-                        <div className="min-w-0">
-                          <span className="text-[#172554] font-semibold text-[11px] block truncate max-w-[140px]">
-                            {title}
-                          </span>
-                          <span className="text-[10px] text-[#475569] block">
-                            Depth: {depthLabel} • {duration}s
-                          </span>
-                        </div>
-                      </div>
-                      <span className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] border shrink-0 ${
-                        score >= 90 
-                          ? 'bg-[#DCFCE7] text-[#16A34A] border-[#BBF7D0]'
-                          : score >= 75
-                            ? 'bg-[#FFF8E1] text-[#D97706] border-[#FFE082]'
-                            : 'bg-[#FFEBEE] text-[#B91C1C] border-[#FFCDD2]'
+                      <span className="text-xs font-semibold text-[#172554] truncate">
+                        {item.label}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        item.type === 'good'
+                          ? 'bg-[#DCFCE7] text-[#16A34A]'
+                          : 'bg-[#FFF8E1] text-[#D97706]'
                       }`}>
-                        {score}%
+                        {item.status}
                       </span>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Live Movement Check Checklist */}
-          <div className="calm-card p-5 flex flex-col justify-between gap-2.5">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-2">
-                <span className="text-xs font-bold text-[#172554] uppercase tracking-wider">
-                  Live Movement Checks
-                </span>
-                <span className="text-[10px] text-[#16A34A] font-semibold px-2 py-0.5 rounded-full bg-[#DCFCE7]">
-                  Active
-                </span>
-              </div>
-
-              {/* Front View Checks (Always Active) */}
-              <div className="space-y-1.5">
-                {Object.entries(frontChecklist).map(([key, item]) => (
-                  <div
-                    key={key}
-                    className="px-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0] flex items-center justify-between gap-2"
-                  >
-                    <span className="text-xs font-semibold text-[#172554] truncate">
-                      {item.label}
-                    </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                      item.type === 'good'
-                        ? 'bg-[#DCFCE7] text-[#16A34A] border border-[#BBF7D0]'
-                        : 'bg-[#FFF8E1] text-[#D97706] border border-[#FFE082]'
-                    }`}>
-                      {item.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Back View Checks (Optional Toggle & Dual Screen Shortcut) */}
-            <div className="pt-2.5 border-t border-[#DCE3F0] flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#475569] block">
-                  Back View Checks
-                </span>
-                <span className="text-[10px] text-[#475569]">
-                  {isSecondaryConnected
-                    ? `Screen 2 Synced (${dualCameraSessionId})`
-                    : includeBackCheck ? 'Posterior check ON' : 'Optional (OFF)'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsDualScreenOpen(true);
-                    isDualScreenOpenRef.current = true;
-                    setDualViewMode('split');
-                    dualViewModeRef.current = 'split';
-                    dualCameraClient.createSession(exercise.id, dualCameraSessionId);
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1 transition-all cursor-pointer ${
-                    isSecondaryConnected
-                      ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#16A34A]'
-                      : 'bg-[#EDE9FE] border-[#6D28D9] text-[#6D28D9] hover:bg-[#DDD6FE]'
-                  }`}
-                  title="Open 2nd screen for back camera view"
-                >
-                  <Smartphone className="w-3 h-3" />
-                  <span>{isSecondaryConnected ? 'Synced' : '2nd Screen'}</span>
-                </button>
-
-                <button
-                  onClick={() => setIncludeBackCheck(!includeBackCheck)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1 transition-all cursor-pointer ${
-                    includeBackCheck
-                      ? 'bg-[#EDE9FE] border-[#6D28D9] text-[#172554]'
-                      : 'bg-[#FFFFFF] border-[#DCE3F0] text-[#475569]'
-                  }`}
-                >
-                  {includeBackCheck ? <ToggleRight className="w-3.5 h-3.5 text-[#16A34A]" /> : <ToggleLeft className="w-3.5 h-3.5" />}
-                  <span>{includeBackCheck ? 'On' : 'Off'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Session Controls, Audio Coach & Finish CTA Card */}
-          <div className="calm-card p-5 text-xs flex flex-col justify-between gap-3">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-[#DCE3F0] pb-2">
-                <span className="font-bold text-[#172554] uppercase tracking-wider text-xs">
-                  Session Studio & Audio
-                </span>
-                <button
-                  onClick={() => setShowSettings(!showSettings)}
-                  className="p-1 text-[#475569] hover:text-[#172554] cursor-pointer"
-                  title="Audio coach settings"
-                >
-                  <Settings className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0] flex items-center justify-between">
-                <div>
-                  <span className="font-semibold text-[#172554] block">Web Speech Coach</span>
-                  <span className="text-[11px] text-[#475569]">
-                    {coachPrefs.voiceEnabled ? 'Voice guidance active' : 'Audio muted'}
-                  </span>
+                  ))}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const updated = { ...coachPrefs, voiceEnabled: !coachPrefs.voiceEnabled };
-                    setCoachPrefs(updated);
-                    saveCoachPreferences(updated);
-                  }}
-                  className={`px-3 py-1 rounded-full font-bold text-[11px] border transition-colors cursor-pointer ${
-                    coachPrefs.voiceEnabled
-                      ? 'bg-[#EDE9FE] border-[#6D28D9] text-[#6D28D9]'
-                      : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#475569]'
-                  }`}
-                >
-                  {coachPrefs.voiceEnabled ? 'Mute' : 'Enable'}
-                </button>
+
+                {/* Live Exercise Form Instructions While Practicing */}
+                <div className="p-3 rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] space-y-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#0284C7] block">
+                    Live Technique Guide
+                  </span>
+                  <p className="text-[11px] font-medium text-[#0F172A] leading-snug">
+                    {exercise?.instructions?.movementDirection || exercise?.shortDescription}
+                  </p>
+                  {exercise?.instructions?.breathing && (
+                    <p className="text-[10px] font-semibold text-[#0369A1]">
+                      Breath: {exercise.instructions.breathing}
+                    </p>
+                  )}
+                </div>
+
+                {repsLedger.length > 0 && (
+                  <div className="pt-2 space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#475569] block">
+                      Recent Reps ({repsLedger.length})
+                    </span>
+                    {repsLedger.filter(Boolean).slice(-3).reverse().map((rep, idx) => (
+                      <div key={rep.repNumber || idx} className="px-3 py-1.5 rounded-xl bg-[#FFFFFF] border border-[#DCE3F0] flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-[#172554]">Rep #{rep.repNumber ?? (repsLedger.length - idx)}</span>
+                        <span className={`font-extrabold ${rep.score >= 85 ? 'text-[#16A34A]' : 'text-[#D97706]'}`}>
+                          {rep.score ?? 85}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              {/* Bottom Utility Bar */}
+              <div className="pt-3 border-t border-[#DCE3F0] flex items-center justify-between gap-2 flex-wrap">
                 <button
                   type="button"
-                  onClick={() => setIsBigScreen(!isBigScreen)}
-                  className="py-2 px-3 rounded-xl bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  onClick={() => setShowDebugHUD(!showDebugHUD)}
+                  className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                    showDebugHUD ? 'bg-[#0F172A] text-[#BBF7D0] border-[#0F172A]' : 'bg-[#F8FAFC] text-[#475569] border-[#DCE3F0] hover:text-[#172554]'
+                  }`}
                 >
-                  {isBigScreen ? <Minimize2 className="w-3.5 h-3.5 text-[#6D28D9]" /> : <Maximize2 className="w-3.5 h-3.5 text-[#6D28D9]" />}
-                  <span>{isBigScreen ? 'Normal Size' : 'Expand View'}</span>
+                  {showDebugHUD ? 'Debug: ON' : 'Debug'}
                 </button>
                 <button
                   type="button"
                   onClick={exportSessionDataJSON}
-                  className="py-2 px-3 rounded-xl bg-[#F4F6FB] hover:bg-[#EDE9FE] text-[#172554] font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[#F8FAFC] text-[#475569] border border-[#DCE3F0] hover:text-[#172554] flex items-center gap-1 cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#6D28D9]" />
-                  <span>Export JSON</span>
+                  <Download className="w-3 h-3" />
+                  <span>JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startCamera(selectedDeviceId, facingMode)}
+                  className="px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[#F8FAFC] text-[#475569] border border-[#DCE3F0] hover:text-[#172554] cursor-pointer"
+                >
+                  Reconnect
                 </button>
               </div>
             </div>
-
-            {/* Finish Workout CTA */}
-            <button
-              onClick={handleFinishAndSummarize}
-              disabled={isAiEvaluating}
-              className="w-full py-3.5 rounded-full font-bold text-xs bg-[#6D28D9] hover:bg-[#5B21B6] text-white shadow-md flex items-center justify-center gap-2 transition-all hover:scale-[1.01] disabled:opacity-50 cursor-pointer"
-            >
-              {isAiEvaluating ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Generating AI Review...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Finish & View OpenAI Report</span>
-                </>
-              )}
-            </button>
           </div>
-
-        </div>
+        )}
 
       </div>
 

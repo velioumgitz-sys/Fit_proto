@@ -1,9 +1,9 @@
 import React from 'react';
 
-export function SimpleLineChart({ points = [], valueKey = 'weightKg', labelKey = 'recordedDate', unit = 'kg', color = '#6D28D9', targetValue = null, emptyMessage = 'Log at least 2 entries to see your trend chart.' }) {
+export function SimpleLineChart({ points = [], valueKey = 'weightKg', labelKey = 'recordedDate', unit = 'kg', color = '#38BDF8', targetValue = null, emptyMessage = 'Log at least 2 entries to see your trend chart.' }) {
   if (!points || points.length === 0) {
     return (
-      <div className="h-44 rounded-2xl bg-[#F8FAFC] border border-dashed border-[#CBD5E1] flex items-center justify-center text-xs text-[#64748B] px-4 text-center">
+      <div className="h-44 rounded-2xl bg-[#0B111C]/70 border border-dashed border-[#38BDF8]/30 flex items-center justify-center text-xs text-[#94A3B8] px-4 text-center">
         {emptyMessage}
       </div>
     );
@@ -42,8 +42,8 @@ export function SimpleLineChart({ points = [], valueKey = 'weightKg', labelKey =
           const labelVal = (maxVal - range * frac).toFixed(1);
           return (
             <g key={frac}>
-              <line x1={padX} y1={gy} x2={w - padX} y2={gy} stroke="#E2E8F0" strokeDasharray="3 3" />
-              <text x={0} y={gy + 3} fontSize="9" fill="#64748B">{labelVal}</text>
+              <line x1={padX} y1={gy} x2={w - padX} y2={gy} stroke="rgba(148, 163, 184, 0.2)" strokeDasharray="3 3" />
+              <text x={0} y={gy + 3} fontSize="9" fill="#94A3B8">{labelVal}</text>
             </g>
           );
         })}
@@ -51,8 +51,8 @@ export function SimpleLineChart({ points = [], valueKey = 'weightKg', labelKey =
         {/* Optional Target Line */}
         {targetY !== null && (
           <g>
-            <line x1={padX} y1={targetY} x2={w - padX} y2={targetY} stroke="#16A34A" strokeWidth="1.5" strokeDasharray="5 4" />
-            <text x={w - padX} y={targetY - 4} fontSize="9" fill="#16A34A" textAnchor="end" fontWeight="bold">
+            <line x1={padX} y1={targetY} x2={w - padX} y2={targetY} stroke="#2DD4BF" strokeWidth="1.5" strokeDasharray="5 4" />
+            <text x={w - padX} y={targetY - 4} fontSize="9" fill="#2DD4BF" textAnchor="end" fontWeight="bold">
               Target {targetValue} {unit}
             </text>
           </g>
@@ -66,7 +66,7 @@ export function SimpleLineChart({ points = [], valueKey = 'weightKg', labelKey =
         {/* Data Points */}
         {coords.map((c, i) => (
           <g key={i}>
-            <circle cx={c.x} cy={c.y} r="4.5" fill="#FFFFFF" stroke={color} strokeWidth="2.5" />
+            <circle cx={c.x} cy={c.y} r="4.5" fill="#0B111C" stroke={color} strokeWidth="2.5" />
             <title>{`${c.label}: ${c.val} ${unit}`}</title>
           </g>
         ))}
@@ -79,10 +79,10 @@ export function SimpleLineChart({ points = [], valueKey = 'weightKg', labelKey =
   );
 }
 
-export function SimpleBarChart({ bars = [], valueKey = 'steps', labelKey = 'label', color = '#D97706', goalValue = null, emptyMessage = 'No activity logged yet.' }) {
+export function SimpleBarChart({ bars = [], valueKey = 'steps', labelKey = 'label', color = '#FB923C', goalValue = null, emptyMessage = 'No activity logged yet.' }) {
   if (!bars || bars.length === 0) {
     return (
-      <div className="h-44 rounded-2xl bg-[#F8FAFC] border border-dashed border-[#CBD5E1] flex items-center justify-center text-xs text-[#64748B] px-4 text-center">
+      <div className="h-44 rounded-2xl bg-[#0B111C]/70 border border-dashed border-[#FB923C]/30 flex items-center justify-center text-xs text-[#94A3B8] px-4 text-center">
         {emptyMessage}
       </div>
     );
@@ -105,7 +105,7 @@ export function SimpleBarChart({ bars = [], valueKey = 'steps', labelKey = 'labe
                 className="w-full max-w-[34px] rounded-t-lg transition-all duration-500"
                 style={{
                   height: `${val === 0 ? 4 : pct}%`,
-                  backgroundColor: val === 0 ? '#E2E8F0' : color
+                  backgroundColor: val === 0 ? 'rgba(148, 163, 184, 0.2)' : color
                 }}
               />
             </div>

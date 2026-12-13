@@ -40,7 +40,7 @@ export default function FitnessAssistant() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in space-y-5">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in space-y-5">
 
       {/* Header */}
       <div className="relative rounded-3xl overflow-hidden hero-mesh-bg text-white p-6 shadow-xl">
@@ -61,7 +61,7 @@ export default function FitnessAssistant() {
       </div>
 
       {/* Safety Boundary Banner */}
-      <div className="p-3.5 rounded-2xl bg-[#FEF3C7]/60 border border-[#FDE68A] text-xs text-[#172554] flex items-start gap-2">
+      <div className="p-3.5 rounded-2xl bg-[#FEF3C7]/95 border border-[#FDE68A] text-xs text-[#172554] flex items-start gap-2">
         <ShieldAlert className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
         <span>
           <strong>Safety & Medical Scope:</strong> This assistant provides fitness & educational nutrition guidance using your logged data. It cannot diagnose medical conditions, prescribe medication, or clear training through pain.

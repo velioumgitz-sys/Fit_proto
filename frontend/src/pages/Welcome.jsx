@@ -323,20 +323,34 @@ export default function Welcome({
                     <p className="text-xs text-white/65 mt-1">{user?.email}</p>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                  <div className="grid grid-cols-2 gap-2.5 pt-2">
                     <button
                       type="button"
                       onClick={() => onNavigate('profile')}
-                      className="flex-1 py-3 rounded-full bg-white text-[#0B1220] hover:bg-slate-100 text-xs font-extrabold transition-all"
+                      className="py-3 rounded-full bg-white text-[#0B1220] hover:bg-slate-100 text-xs font-extrabold transition-all cursor-pointer"
                     >
                       Complete Profile
                     </button>
                     <button
                       type="button"
                       onClick={onStartMoving}
-                      className="flex-1 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-white text-xs font-bold transition-all"
+                      className="py-3 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#6D28D9] text-white text-xs font-extrabold transition-all cursor-pointer"
                     >
                       Open Dashboard
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('video-guidance')}
+                      className="py-2.5 rounded-full bg-[#EA580C]/25 hover:bg-[#EA580C]/40 border border-[#FB923C]/40 text-[#FDBA74] text-xs font-bold transition-all cursor-pointer"
+                    >
+                      Video Coach
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('nutrition')}
+                      className="py-2.5 rounded-full bg-[#16A34A]/20 hover:bg-[#16A34A]/35 border border-[#4ADE80]/35 text-[#86EFAC] text-xs font-bold transition-all cursor-pointer"
+                    >
+                      Diet Recommendation
                     </button>
                   </div>
 

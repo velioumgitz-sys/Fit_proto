@@ -30,7 +30,7 @@ export default function MyProgress({ onSelectExercise, onStartWorkout }) {
     const uniqueExercises = new Set(history.map(s => s.exerciseId)).size;
     const avgScore = totalSessions > 0
       ? Math.round(history.reduce((sum, s) => sum + (s.accuracyScore || 0), 0) / totalSessions)
-      : 85;
+      : 0;
 
     return { totalSessions, totalReps, uniqueExercises, avgScore };
   }, [history]);
@@ -104,7 +104,7 @@ export default function MyProgress({ onSelectExercise, onStartWorkout }) {
   const goalProgressPercent = Math.min(100, Math.round((completedReps / targetReps) * 100));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in">
 
       {/* Studio Banner Header */}
       <div className="relative rounded-3xl overflow-hidden hero-mesh-bg text-white p-6 sm:p-8 mb-8 shadow-xl">

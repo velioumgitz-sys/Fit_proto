@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import AboutModal from './components/AboutModal';
 import ErrorBoundary from './components/ErrorBoundary';
+import InnerPolygonCanvas from './components/InnerPolygonCanvas';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { api } from './utils/api';
 
@@ -19,6 +20,7 @@ import FitnessAssistant from './pages/FitnessAssistant';
 import SettingsPage from './pages/SettingsPage';
 
 import ExerciseDemo from './pages/ExerciseDemo';
+import ExerciseSelection from './pages/ExerciseSelection';
 import LiveCoachSession from './pages/LiveCoachSession';
 import VideoUpload from './pages/VideoUpload';
 import AnalysisResults from './pages/AnalysisResults';
@@ -29,6 +31,7 @@ import BackCameraNode from './pages/BackCameraNode';
 import { EXERCISES } from './data/exercises';
 import { initPoseLandmarker } from './utils/poseDetection';
 import { getDailyGoal } from './utils/storage';
+import { toGuidanceExercise } from './utils/exerciseGuidance';
 
 function AppShell() {
   const { isAuthenticated } = useAuth();
@@ -86,9 +89,9 @@ function AppShell() {
     setCurrentScreen('exercises');
   };
 
-  const handleSelectExercise = (exercise) => {
-    setDemoReturnScreen('exercises');
-    setSelectedExercise(exercise);
+  const handleSelectExercise = (exercise, returnTo = 'exercises') => {
+    setDemoReturnScreen(returnTo);
+    setSelectedExercise(toGuidanceExercise(exercise));
     setCurrentScreen('demo');
   };
 
@@ -116,8 +119,8 @@ function AppShell() {
     setDailyGoal(getDailyGoal());
     setCurrentScreen('workout-summary');
 
-    // Sync Live AI Pose session into persistent SQLite database
-    if (summary) {
+    // Sync Live AI Pose session into persistent SQLite database ONLY when signed in and reps > 0
+    if (summary && isAuthenticated && (summary.repsCount || 0) > 0) {
       api.createSession({
         title: `Live AI Coach: ${summary.exerciseName || selectedExercise?.name || 'Movement'}`,
         status: 'completed',
@@ -129,11 +132,11 @@ function AppShell() {
             exerciseId: summary.exerciseId || selectedExercise?.id || 'basic-squats',
             name: summary.exerciseName || selectedExercise?.name || 'Movement',
             status: 'completed',
-            targetSets: 1,
-            targetReps: String(summary.repsCount || 10),
+            targetSets: summary.setsCompleted || 1,
+            targetReps: String(summary.targetRepsPerSet || 12),
             totalReps: summary.repsCount || 0,
             formScore: summary.accuracyScore ?? null,
-            sets: [{ reps: summary.repsCount || 0, weightKg: 0, restSec: 60, completed: true }]
+            sets: [{ reps: summary.repsCount || 0, weightKg: 0, restSec: 30, completed: true }]
           }
         ]
       }).catch(() => { });
@@ -184,7 +187,9 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-screen bg-[#EEF2F9] text-[#172554] flex flex-col font-sans selection:bg-[#EDE9FE] selection:text-[#6D28D9]">
+    <div className={`min-h-screen flex flex-col font-sans selection:bg-[#38BDF8]/25 selection:text-[#38BDF8] relative ${currentScreen === 'welcome' ? 'bg-[#101518] text-white' : 'bg-[#0E1217] text-slate-100'}`}>
+
+      {currentScreen !== 'welcome' && <InnerPolygonCanvas />}
 
       <Navbar
         currentScreen={currentScreen}
@@ -193,9 +198,9 @@ function AppShell() {
         onNavigate={setCurrentScreen}
       />
 
-      <main className={`flex-1 w-full ${currentScreen !== 'welcome' ? 'pt-24' : ''}`}>
+      <main className={`relative z-10 flex-1 w-full ${currentScreen !== 'welcome' ? 'pt-20 pb-8' : ''}`}>
         <ErrorBoundary onReset={handleReturnHome}>
-          <div key={currentScreen} className="animate-page-enter">
+          <div key={currentScreen} className={currentScreen === 'welcome' ? 'animate-page-enter' : 'app-dark-glass animate-page-enter w-full'}>
             {currentScreen === 'welcome' && (
               <Welcome
                 onStartMoving={() => setCurrentScreen('dashboard')}
@@ -210,6 +215,16 @@ function AppShell() {
               <Dashboard
                 onNavigate={setCurrentScreen}
                 onStartPlannedDay={handleStartPlannedDay}
+                onLaunchCameraExercise={(ex) => handleSelectExercise(ex, 'dashboard')}
+                onStartDemo={handleStartDemo}
+              />
+            )}
+
+            {currentScreen === 'video-guidance' && (
+              <ExerciseSelection
+                selectedExercise={selectedExercise}
+                onSelectExercise={(ex) => handleSelectExercise(ex, 'video-guidance')}
+                onBack={() => setCurrentScreen('dashboard')}
               />
             )}
 
@@ -219,8 +234,15 @@ function AppShell() {
 
             {currentScreen === 'exercises' && (
               <ExerciseLibrary
-                onLaunchCameraExercise={handleSelectExercise}
+                onLaunchCameraExercise={(ex) => handleSelectExercise(ex, 'exercises')}
                 onStartQuickWorkout={handleStartQuickWorkout}
+                onStartTempDailyWorkout={(tempExercises, focusLabel) =>
+                  handleStartPlannedDay(null, {
+                    dayName: 'Today (Temp Daily)',
+                    focus: focusLabel || 'Custom Selected Exercises',
+                    exercises: tempExercises
+                  })
+                }
               />
             )}
 
@@ -235,7 +257,7 @@ function AppShell() {
               <ActiveWorkout
                 initialPlanDay={activePlanDayContext}
                 initialSingleExercise={quickWorkoutExercise}
-                onLaunchCameraExercise={handleSelectExercise}
+                onLaunchCameraExercise={(ex) => handleSelectExercise(ex, 'active-workout')}
                 onNavigate={setCurrentScreen}
               />
             )}
@@ -281,6 +303,9 @@ function AppShell() {
                 onAnalyzeAnotherExercise={handleAnalyzeAnotherExercise}
                 onUploadAnotherVideo={handleUploadAnotherVideo}
                 onViewProgress={handleViewProgress}
+                onNavigate={setCurrentScreen}
+                onPracticeLive={handleStartLiveSession}
+                onGoToLogin={() => handleSelectSection('section-registration')}
               />
             )}
 
@@ -290,7 +315,10 @@ function AppShell() {
                 onViewProgress={handleViewProgress}
                 onTryAnotherExercise={handleAnalyzeAnotherExercise}
                 onReturnHome={handleReturnHome}
-                onViewAnalysis={() => setCurrentScreen('analysis')}
+                onNavigate={setCurrentScreen}
+                onPracticeAgain={handleStartLiveSession}
+                onViewAnalysis={uploadedVideoData ? () => setCurrentScreen('analysis') : undefined}
+                onGoToLogin={() => handleSelectSection('section-registration')}
               />
             )}
 

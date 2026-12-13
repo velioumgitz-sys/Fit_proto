@@ -13,49 +13,88 @@ export function generateProceduralExerciseVideo(exerciseId, isUserWithError = fa
     return Promise.resolve(generatedVideoCache[cacheKey]);
   }
 
-  return new Promise((resolve) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 480;
-    const ctx = canvas.getContext('2d');
-
-    const stream = canvas.captureStream(30);
-    let mediaRecorder;
-
+  return new Promise((resolve, reject) => {
     try {
-      mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
-    } catch (e) {
-      mediaRecorder = new MediaRecorder(stream);
-    }
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 480;
+      const ctx = canvas.getContext('2d');
 
-    const chunks = [];
-    mediaRecorder.ondataavailable = (e) => {
-      if (e.data.size > 0) chunks.push(e.data);
-    };
-
-    mediaRecorder.onstop = () => {
-      const blob = new Blob(chunks, { type: 'video/webm' });
-      const url = URL.createObjectURL(blob);
-      generatedVideoCache[cacheKey] = url;
-      resolve(url);
-    };
-
-    mediaRecorder.start();
-
-    const fps = 30;
-    const totalFrames = fps * durationSec;
-    let currentFrame = 0;
-
-    const interval = setInterval(() => {
-      const progress = (currentFrame % fps) / fps;
-      renderSyntheticExerciseFrame(ctx, exerciseId, progress, isUserWithError);
-      currentFrame++;
-
-      if (currentFrame >= totalFrames) {
-        clearInterval(interval);
-        mediaRecorder.stop();
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        reject(new Error('Browser video recording is not supported for synthetic preview.'));
+        return;
       }
-    }, 1000 / fps);
+
+      const stream = canvas.captureStream(30);
+      let mediaRecorder;
+
+      try {
+        mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+      } catch (e) {
+        mediaRecorder = new MediaRecorder(stream);
+      }
+
+      const chunks = [];
+      let settled = false;
+      const finishReject = (err) => {
+        if (!settled) {
+          settled = true;
+          clearInterval(interval);
+          clearTimeout(safetyTimer);
+          reject(err);
+        }
+      };
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+
+      mediaRecorder.onerror = (e) => {
+        finishReject(e?.error || new Error('MediaRecorder failed while rendering preview.'));
+      };
+
+      mediaRecorder.onstop = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(safetyTimer);
+        if (chunks.length === 0) {
+          reject(new Error('Generated preview produced an empty video stream.'));
+          return;
+        }
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        generatedVideoCache[cacheKey] = url;
+        resolve(url);
+      };
+
+      mediaRecorder.start();
+
+      const fps = 30;
+      const totalFrames = fps * durationSec;
+      let currentFrame = 0;
+
+      const interval = setInterval(() => {
+        const progress = (currentFrame % fps) / fps;
+        renderSyntheticExerciseFrame(ctx, exerciseId, progress, isUserWithError);
+        currentFrame++;
+
+        if (currentFrame >= totalFrames) {
+          clearInterval(interval);
+          try {
+            if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+          } catch (stopErr) {
+            finishReject(stopErr);
+          }
+        }
+      }, 1000 / fps);
+
+      // Prevent infinite hang if background tab throttles MediaRecorder
+      const safetyTimer = setTimeout(() => {
+        finishReject(new Error('Studio demonstration generation timed out.'));
+      }, (durationSec + 6) * 1000);
+    } catch (err) {
+      reject(err);
+    }
   });
 }
 

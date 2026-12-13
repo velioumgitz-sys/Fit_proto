@@ -56,7 +56,7 @@ export default function VideoUpload({
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in">
 
       {/* Studio Banner Header */}
       <div className="relative rounded-3xl overflow-hidden hero-mesh-bg text-white p-6 sm:p-7 mb-8 shadow-xl">
@@ -88,7 +88,7 @@ export default function VideoUpload({
         </div>
       </div>
 
-      <p className="text-sm text-[#475569] max-w-2xl mb-6 leading-relaxed">
+      <p className="text-sm text-[#CBD5E1] max-w-2xl mb-6 leading-relaxed">
         Upload a video of yourself performing {exercise.name}, record directly with your camera, or try an instant demo recording below.
       </p>
 

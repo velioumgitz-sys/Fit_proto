@@ -7,6 +7,7 @@ import { initPoseLandmarker, detectPoseForVideoFrame } from './poseDetection.js'
 import { classifyExerciseFromLandmarks } from './exerciseClassifier.js';
 import { FormantiExerciseEngine, ExerciseStates } from './stateMachine.js';
 import { getExerciseValidator } from './exerciseValidators.js';
+import { resolveTrackingProfileId } from './exerciseGuidance.js';
 
 /**
  * Analyzes an uploaded video file/blob using client-side WebAssembly computer vision.
@@ -125,8 +126,9 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
   }
 
   // 5. Exercise Recognition & Mismatch Detection
+  const trackId = resolveTrackingProfileId(selectedExercise);
   onProgress(83, 'Verifying exercise recognition and movement match...');
-  const classification = classifyExerciseFromLandmarks(frames, selectedExercise.id);
+  const classification = classifyExerciseFromLandmarks(frames, trackId);
 
   if (classification.isMismatch) {
     return {
@@ -165,8 +167,8 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
 
   // 6. Intelligent Repetition Counting & State Machine Execution
   onProgress(88, 'Executing state machine & repetition counter...');
-  const validator = getExerciseValidator(selectedExercise.id);
-  const engine = new FormantiExerciseEngine(selectedExercise.id);
+  const validator = getExerciseValidator(trackId);
+  const engine = new FormantiExerciseEngine(trackId);
   engine.isCalibrated = true; // Video is pre-recorded, allow engine to evaluate kinematics directly
   engine.state = ExerciseStates.TOP_POSITION;
 
@@ -236,8 +238,8 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
   // If state machine counted zero reps because video had continuous motion without returning to full lockout:
   // Perform fallback inflection peak detection to avoid false zeros on natural video recordings
   if (countedReps.length === 0 && classification.metrics) {
-    const isPushup = selectedExercise.id === 'pushups';
-    const isSquat = selectedExercise.id.includes('squat');
+    const isPushup = trackId === 'pushups';
+    const isSquat = trackId.includes('squat');
 
     if (isSquat) {
       // For squats: find peaks in hip descent ratio or depth percentage
@@ -309,15 +311,44 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
     }
   }
 
-  // 7. Calculate 5-Category Biomechanical Scores (Exact prompt specifications)
+  const repCount = countedReps.length;
+  if (repCount === 0) {
+    onProgress(100, 'Analysis complete — 0 repetitions detected.');
+    return {
+      isInsufficientData: true,
+      isMismatch: false,
+      warningMessage: 'Zero completed repetitions were detected in this video. Perform at least one full repetition in frame to receive an authentic movement score.',
+      score: 0,
+      overallAccuracy: 0,
+      frontAccuracy: 0,
+      backAccuracy: 0,
+      grade: 'No Complete Repetitions',
+      statusSummary: 'Zero completed repetitions detected in the video timeline. No synthetic score or alignment checkpoints were generated.',
+      repCountDetected: 0,
+      avgTempo: '0s',
+      correctCount: 0,
+      incorrectCount: 0,
+      mistakesCount: 0,
+      repsLedger: [],
+      comparisonTable: [],
+      mistakes: [],
+      recommendations: [
+        `Perform at least 1 complete ${selectedExercise.name} repetition starting from standing/plank lockout to depth and back up.`,
+        'Keep your entire body visible from head to feet inside the frame.'
+      ],
+      timeline
+    };
+  }
+
+  // 7. Calculate 5-Category Biomechanical Scores (ONLY when real reps were detected)
   onProgress(94, 'Computing weighted biomechanical scores...');
   
   // Category 1: Joint Alignment (25%)
   let alignmentScore = 90;
-  if (selectedExercise.id === 'pushups') {
+  if (trackId === 'pushups') {
     const avgAlign = timeline.filter(t => t.telemetry?.hipAlignment).reduce((acc, t) => acc + t.telemetry.hipAlignment, 0) / Math.max(1, timeline.length);
     alignmentScore = Math.max(60, Math.min(100, Math.round((avgAlign / 175) * 100)));
-  } else if (selectedExercise.id.includes('squat')) {
+  } else if (trackId.includes('squat')) {
     const valgusFrames = timeline.filter(t => t.telemetry?.isKneeValgus).length;
     alignmentScore = Math.max(65, Math.min(100, 100 - valgusFrames * 3));
   }
@@ -354,7 +385,6 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
   );
 
   // 8. Movement Checkpoints & Repetition Breakdown
-  const repCount = countedReps.length;
   const avgCadence = repCount > 0 
     ? (countedReps.reduce((a, b) => a + (parseFloat(b.durationSec || b.duration) || 2.4), 0) / repCount).toFixed(1) + 's rep duration'
     : 'No complete reps';
@@ -365,7 +395,7 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
 
   // Mistakes Generation
   const mistakes = [];
-  if (selectedExercise.id === 'pushups') {
+  if (trackId === 'pushups') {
     if (romScore < 85) {
       mistakes.push({
         id: 'pushup-depth',
@@ -392,7 +422,7 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
         quickTip: 'Keep a straight unbroken line from shoulders to heels.'
       });
     }
-  } else if (selectedExercise.id.includes('squat')) {
+  } else if (trackId.includes('squat')) {
     if (romScore < 85) {
       mistakes.push({
         id: 'squat-depth',
@@ -422,19 +452,19 @@ export async function analyzeUploadedVideo(videoUrl, selectedExercise, onProgres
   }
 
   // Comparison Table
-  const primaryMetricLabel = selectedExercise.id === 'pushups'
+  const primaryMetricLabel = trackId === 'pushups'
     ? 'Elbow Flexion Depth'
-    : selectedExercise.id === 'calf-raises'
+    : trackId === 'calf-raises'
       ? 'Heel Elevation Range'
-      : selectedExercise.id === 'jumping-jacks'
+      : trackId === 'jumping-jacks'
         ? 'Overhead Arm & Leg Sync'
-        : selectedExercise.id === 'knee-raises'
+        : trackId === 'knee-raises'
           ? 'Knee Lift Height'
           : 'Knee Flexion Depth';
 
-  const alignmentMetricLabel = selectedExercise.id === 'pushups'
+  const alignmentMetricLabel = trackId === 'pushups'
     ? 'Spinal Plank Alignment'
-    : selectedExercise.id === 'jumping-jacks'
+    : trackId === 'jumping-jacks'
       ? 'Shoulder & Landing Symmetry'
       : 'Knee & Hip Tracking Alignment';
 

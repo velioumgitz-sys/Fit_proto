@@ -1,9 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   UploadCloud, FileVideo, CheckCircle2, AlertCircle, 
-  Trash2, Play, Pause, Sparkles, PlayCircle, Camera, Video, StopCircle 
+  Trash2, Play, Pause, Camera, Video, StopCircle 
 } from 'lucide-react';
-import { SAMPLE_WORKOUT_PRESETS, generateProceduralExerciseVideo } from '../utils/sampleVideos';
 
 export default function VideoUploader({
   selectedExercise,
@@ -14,7 +13,6 @@ export default function VideoUploader({
   const [activeMode, setActiveMode] = useState('upload'); // 'upload' | 'camera'
   const [isDragging, setIsDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [isGeneratingPreset, setIsGeneratingPreset] = useState(false);
   const [isPlayingPreview, setIsPlayingPreview] = useState(false);
 
   // Webcam states
@@ -93,29 +91,6 @@ export default function VideoUploader({
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       handleFile(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleSelectPreset = async (preset) => {
-    setIsGeneratingPreset(true);
-    setErrorMsg('');
-    try {
-      const videoUrl = await generateProceduralExerciseVideo(
-        selectedExercise?.id || 'weighted-squats',
-        preset.isUserWithError
-      );
-
-      onVideoSelected({
-        url: videoUrl,
-        fileName: `${preset.title}.webm`,
-        fileSize: 'Synthetic Kinematic Capture',
-        isPreset: true,
-        presetData: preset
-      });
-    } catch (err) {
-      setErrorMsg('Could not initialize sample clip. Please try another or upload your file.');
-    } finally {
-      setIsGeneratingPreset(false);
     }
   };
 
@@ -375,49 +350,6 @@ export default function VideoUploader({
               </div>
             </div>
           )}
-
-          {/* Quick-Test 1-Click Sample Presets */}
-          <div className="calm-card p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#6D28D9]" />
-                <h4 className="text-sm font-bold text-[#172554]">Don't have a video handy? Try an Instant Demo Clip</h4>
-              </div>
-              <span className="text-[11px] font-medium text-[#475569]">1-Click Test</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {SAMPLE_WORKOUT_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  disabled={isGeneratingPreset}
-                  onClick={() => handleSelectPreset(preset)}
-                  className="flex items-start gap-3 p-3.5 rounded-2xl bg-[#FFFFFF] hover:bg-[#F4F6FB] border border-[#DCE3F0] hover:border-[#6D28D9] text-left transition-all duration-300 group"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-[#EDE9FE] flex items-center justify-center shrink-0 text-[#172554] group-hover:scale-105 transition-transform">
-                    <PlayCircle className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold text-[#172554] truncate group-hover:text-[#6D28D9]">
-                        {preset.title}
-                      </span>
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                        preset.isUserWithError 
-                          ? 'text-[#D97706] bg-[#FFF8E1] border-[#FFE082]' 
-                          : 'text-[#16A34A] bg-[#DCFCE7] border-[#BBF7D0]'
-                      }`}>
-                        {preset.formScore}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#475569] mt-0.5 line-clamp-1">
-                      {preset.description}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
         </>
       ) : (
         /* Video Preview Screen when video is loaded */

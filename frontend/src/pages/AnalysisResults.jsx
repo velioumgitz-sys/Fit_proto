@@ -7,11 +7,14 @@ import {
   Play, Pause, RotateCcw, ArrowLeft, RefreshCw, UploadCloud, 
   CheckCircle, AlertCircle, ShieldCheck, Download, Share2, 
   Sparkles, Award, Lightbulb, Activity, CheckCircle2, XCircle, 
-  Volume2, VolumeX, Printer, TrendingUp, Compass, Layers, ToggleLeft, ToggleRight 
+  Volume2, VolumeX, Printer, TrendingUp, Compass, Layers, ToggleLeft, ToggleRight,
+  LayoutDashboard, Video, Utensils, FileBarChart2, Bot
 } from 'lucide-react';
-import { DEMO_ANALYSIS_PROFILES } from '../data/demoAnalysis';
+import { GET_DEMO_VIDEO_URL } from '../data/exercises';
+import { resolveTrackingProfileId } from '../utils/exerciseGuidance';
 import { generateProceduralExerciseVideo } from '../utils/sampleVideos';
 import { saveWorkoutSession } from '../utils/storage';
+import { useAuth } from '../context/AuthContext';
 import confetti from 'canvas-confetti';
 
 export default function AnalysisResults({
@@ -19,8 +22,12 @@ export default function AnalysisResults({
   uploadedVideoData,
   onAnalyzeAnotherExercise,
   onUploadAnotherVideo,
-  onViewProgress
+  onViewProgress,
+  onNavigate,
+  onPracticeLive,
+  onGoToLogin
 }) {
+  const { isAuthenticated } = useAuth();
   const proPlayerRef = useRef(null);
   const userPlayerRef = useRef(null);
 
@@ -32,27 +39,39 @@ export default function AnalysisResults({
   // Optional Back Analysis Toggle
   const [includeBackCheck, setIncludeBackCheck] = useState(false);
 
-  // Retrieve authentic analytical diagnostics from videoProcessor or fallback profile
-  const realResult = uploadedVideoData?.analysisResult;
-  const isMismatch = realResult?.isMismatch;
-  const isInsufficientData = realResult?.isInsufficientData;
+  // Retrieve authentic computer-vision diagnostics ONLY (no dummy fallback profiles)
+  const realResult = uploadedVideoData?.analysisResult || null;
+  const isMismatch = Boolean(realResult?.isMismatch);
+  const isInsufficientData = !realResult || Boolean(realResult?.isInsufficientData);
 
-  const fallbackProfile = (exercise && DEMO_ANALYSIS_PROFILES[exercise.id]) || DEMO_ANALYSIS_PROFILES['weighted-squats'] || {};
-  const analysisData = realResult || fallbackProfile;
-
-  // Score depends on whether the optional Back check is included
-  const calculatedScore = includeBackCheck 
-    ? (analysisData.backAccuracy ? Math.round(((analysisData.frontAccuracy || 85) + analysisData.backAccuracy) / 2) : (analysisData.overallAccuracy || 85))
-    : (analysisData.frontAccuracy || analysisData.overallAccuracy || 85);
-
-  const formScore = (isMismatch || isInsufficientData)
-    ? 0
-    : (realResult 
-      ? (includeBackCheck ? Math.round((realResult.score + (realResult.backAccuracy || realResult.score * 0.95)) / 2) : realResult.score)
-      : (uploadedVideoData?.presetData ? (uploadedVideoData.presetData.isUserWithError ? calculatedScore : 94) : calculatedScore));
+  const analysisData = realResult || {
+    score: 0,
+    overallAccuracy: 0,
+    frontAccuracy: 0,
+    backAccuracy: 0,
+    grade: 'No Video Analyzed',
+    statusSummary: 'No completed repetitions analyzed yet. Upload or record an exercise video to view authentic tracking metrics.',
+    repCountDetected: 0,
+    avgTempo: '0s',
+    correctCount: 0,
+    incorrectCount: 0,
+    mistakes: [],
+    comparisonTable: [],
+    recommendations: [],
+    repsLedger: [],
+    timeline: []
+  };
 
   const repCount = (isMismatch || isInsufficientData) ? 0 : (analysisData.repCountDetected || 0);
-  const repsLedger = analysisData.repsLedger || [];
+  const hasRealReps = Boolean(realResult && !isMismatch && !isInsufficientData && repCount > 0);
+
+  const formScore = !hasRealReps
+    ? 0
+    : (includeBackCheck
+      ? Math.round(((realResult.score || 0) + (realResult.backAccuracy || (realResult.score || 0) * 0.95)) / 2)
+      : (realResult.score || 0));
+
+  const repsLedger = hasRealReps ? (analysisData.repsLedger || []) : [];
 
   // Filter mistakes depending on optional back toggle
   const visibleMistakes = (analysisData.mistakes || []).filter(m => {
@@ -66,27 +85,35 @@ export default function AnalysisResults({
     return true;
   });
 
-  // Initialize reference video & save to history
+  // Initialize reference video & save strictly authentic workouts when logged in
   useEffect(() => {
     let isMounted = true;
-    generateProceduralExerciseVideo(exercise.id, false, 5).then((url) => {
-      if (isMounted) setProVideoUrl(url);
-    });
+    const trackId = resolveTrackingProfileId(exercise);
+    const mappedDemoUrl = GET_DEMO_VIDEO_URL(exercise.id) || GET_DEMO_VIDEO_URL(trackId);
+    if (mappedDemoUrl) {
+      setProVideoUrl(mappedDemoUrl);
+    } else {
+      generateProceduralExerciseVideo(trackId, false, 5)
+        .then((url) => {
+          if (isMounted) setProVideoUrl(url);
+        })
+        .catch(() => {});
+    }
 
-    if (!isMismatch && !isInsufficientData) {
+    if (isAuthenticated && hasRealReps) {
       saveWorkoutSession({
         exerciseId: exercise.id,
         exerciseName: exercise.name,
-        durationSec: 150,
+        durationSec: Math.round((realResult?.timeline?.[realResult.timeline.length - 1]?.timestamp || 0)),
         repsCount: repCount,
         accuracyScore: formScore,
-        correctCount: analysisData.correctCount,
+        correctCount: analysisData.correctCount || 0,
         incorrectCount: visibleMistakes.length,
         mistakesDetected: visibleMistakes
       });
     }
 
-    if (formScore >= 85 && !isMismatch && !isInsufficientData) {
+    if (hasRealReps && formScore >= 85) {
       confetti({
         particleCount: 50,
         spread: 60,
@@ -101,7 +128,7 @@ export default function AnalysisResults({
         window.speechSynthesis.cancel();
       }
     };
-  }, [exercise.id, formScore, includeBackCheck]);
+  }, [exercise.id, formScore, includeBackCheck, hasRealReps, isAuthenticated]);
 
   // Synchronized Dual Playback Controls
   const toggleSyncPlay = () => {
@@ -161,19 +188,19 @@ export default function AnalysisResults({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 print:p-0 animate-fade-in">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 print:p-0 animate-fade-in">
       
       {/* Top Header & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 print:hidden">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#38BDF8]">
               Movement Performance Review
             </span>
-            <span className="text-[#DCE3F0]">•</span>
-            <span className="text-xs text-[#475569]">Dual-Perspective Biomechanics</span>
+            <span className="text-white/25">•</span>
+            <span className="text-xs text-[#CBD5E1]">Dual-Perspective Biomechanics</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#172554] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
             Your Movement Analysis
           </h1>
         </div>
@@ -210,13 +237,15 @@ export default function AnalysisResults({
             <span>Upload Another Video</span>
           </button>
 
-          <button
-            onClick={onAnalyzeAnotherExercise}
-            className="px-5 py-2 rounded-full text-xs font-semibold bg-[#6D28D9] text-white hover:bg-[#5B21B6] shadow-sm flex items-center gap-2 transition-all"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Try Another Movement</span>
-          </button>
+          {isAuthenticated && (
+            <button
+              onClick={onAnalyzeAnotherExercise}
+              className="px-5 py-2 rounded-full text-xs font-semibold bg-[#6D28D9] text-white hover:bg-[#5B21B6] shadow-sm flex items-center gap-2 transition-all"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Try Another Movement</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -430,7 +459,7 @@ export default function AnalysisResults({
                 Movement Checkpoints ({includeBackCheck ? 'Front & Back' : 'Front Only'})
               </span>
               <span className="text-xs text-[#475569]">
-                Cadence: {analysisData?.avgTempo || '2.0s'}
+                Cadence: {hasRealReps ? (analysisData?.avgTempo || '0s') : '0s'}
               </span>
             </div>
 
@@ -441,7 +470,7 @@ export default function AnalysisResults({
                   <span className="text-[11px] font-semibold">Balanced</span>
                 </div>
                 <div className="text-3xl font-extrabold text-[#172554]">
-                  {includeBackCheck ? analysisData.correctCount : 3}
+                  {hasRealReps ? (analysisData.correctCount || 0) : 0}
                 </div>
                 <span className="text-[11px] text-[#475569]">Optimal alignments</span>
               </div>
@@ -523,12 +552,14 @@ export default function AnalysisResults({
                 Overall Assessment: <strong>{(isMismatch || isInsufficientData) ? 'Action Required' : analysisData.grade}</strong> ({includeBackCheck ? 'Dual Front + Back' : 'Front Focus'}).
               </span>
             </div>
-            <button
-              onClick={onViewProgress}
-              className="text-[#172554] font-semibold hover:underline"
-            >
-              View in My Progress →
-            </button>
+            {isAuthenticated && (
+              <button
+                onClick={onViewProgress}
+                className="text-[#172554] font-semibold hover:underline"
+              >
+                View in My Progress →
+              </button>
+            )}
           </div>
 
         </div>
@@ -539,16 +570,16 @@ export default function AnalysisResults({
       <div className="mb-10 flex flex-col gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#38BDF8]">
               Granular Rep Telemetry
             </span>
-            <span className="w-1.5 h-1.5 rounded-full bg-[#6D28D9]" />
-            <span className="text-xs text-[#475569]">Score out of 100% for each repetition</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
+            <span className="text-xs text-[#CBD5E1]">Score out of 100% for each repetition</span>
           </div>
-          <h3 className="text-xl sm:text-2xl font-bold text-[#172554] tracking-tight mt-0.5">
-            Individual Repetition Analysis & Quality Breakdown
+          <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight mt-0.5">
+            Individual Repetition Analysis &amp; Quality Breakdown
           </h3>
-          <p className="text-xs text-[#475569] mt-1">
+          <p className="text-xs text-[#CBD5E1] mt-1">
             Biomechanical breakdown of what was performed well, observed errors, and targeted coaching cues for each repetition.
           </p>
         </div>
@@ -688,13 +719,13 @@ export default function AnalysisResults({
       {/* SECTION 3: MOVEMENT COMPARISON TABLE */}
       <div className="mb-10 flex flex-col gap-4">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#38BDF8]">
             Detailed Observations
           </span>
-          <h3 className="text-xl sm:text-2xl font-bold text-[#172554] tracking-tight mt-0.5">
+          <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight mt-0.5">
             Body Alignment vs. Movement Standard
           </h3>
-          <p className="text-xs text-[#475569] mt-1">
+          <p className="text-xs text-[#CBD5E1] mt-1">
             Comparing observed kinematics from Front and Back perspectives.
           </p>
         </div>
@@ -706,14 +737,14 @@ export default function AnalysisResults({
       <div className="mb-10 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#D97706]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#FBBF24]">
               Refinement Opportunities
             </span>
-            <h3 className="text-xl sm:text-2xl font-bold text-[#172554] tracking-tight mt-0.5">
+            <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight mt-0.5">
               Observations Detected ({visibleMistakes.length})
             </h3>
           </div>
-          <span className="text-xs text-[#475569]">
+          <span className="text-xs text-[#CBD5E1]">
             {includeBackCheck ? 'Front & Back Included' : 'Front View Only (Back Optional)'}
           </span>
         </div>
@@ -759,33 +790,147 @@ export default function AnalysisResults({
       </div>
 
       {/* CLOSING CTAS & SESSION ACTIONS */}
-      <div className="p-8 rounded-3xl calm-card text-center flex flex-col items-center justify-center gap-6 print:hidden">
-        <div>
-          <h3 className="text-2xl font-bold text-[#172554]">
-            Ready to Continue Moving?
-          </h3>
-          <p className="text-sm text-[#475569] mt-1 max-w-md">
-            Review your progress over time, practice another exercise, or take a moment to rest.
-          </p>
-        </div>
+      {isAuthenticated ? (
+        <div className="p-6 sm:p-8 rounded-3xl calm-card flex flex-col gap-5 print:hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+            <div>
+              <h3 className="text-xl sm:text-2xl font-black text-[#172554]">
+                Ready to Continue Training?
+              </h3>
+              <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
+                Jump into live camera practice, log nutrition, view your daily report, or explore another guided exercise.
+              </p>
+            </div>
+            {onPracticeLive && (
+              <button
+                type="button"
+                onClick={onPracticeLive}
+                className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#EA580C] to-[#6D28D9] text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-md hover:brightness-110 self-start sm:self-auto cursor-pointer"
+              >
+                <Video className="w-4 h-4" />
+                <span>Practice {exercise.name} Live</span>
+              </button>
+            )}
+          </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-4">
-          <button
-            onClick={onViewProgress}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-xs bg-[#FFFFFF] hover:bg-[#F4F6FB] text-[#172554] border border-[#DCE3F0] shadow-sm flex items-center justify-center gap-2 transition-all"
-          >
-            <span>View My Movement Dashboard</span>
-          </button>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('dashboard')}
+                className="p-3 rounded-2xl bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+              >
+                <LayoutDashboard className="w-4 h-4 text-[#0284C7]" />
+                <span className="text-xs font-extrabold text-[#172554]">Dashboard</span>
+                <span className="text-[10px] text-[#475569]">Goals &amp; today&apos;s plan</span>
+              </button>
+            )}
 
-          <button
-            onClick={onAnalyzeAnotherExercise}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-xs bg-[#6D28D9] hover:bg-[#5B21B6] text-white shadow-sm flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Try Another Movement</span>
-          </button>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('video-guidance')}
+                className="p-3 rounded-2xl bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+              >
+                <Video className="w-4 h-4 text-[#EA580C]" />
+                <span className="text-xs font-extrabold text-[#172554]">Video Coach</span>
+                <span className="text-[10px] text-[#475569]">All guided movements</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onAnalyzeAnotherExercise}
+              className="p-3 rounded-2xl bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4 text-[#6D28D9]" />
+              <span className="text-xs font-extrabold text-[#172554]">Exercises</span>
+              <span className="text-[10px] text-[#475569]">Pick another exercise</span>
+            </button>
+
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('nutrition')}
+                className="p-3 rounded-2xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-[#BBF7D0] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+              >
+                <Utensils className="w-4 h-4 text-[#16A34A]" />
+                <span className="text-xs font-extrabold text-[#172554]">Diet &amp; Meal Log</span>
+                <span className="text-[10px] text-[#475569]">Track protein &amp; kcal</span>
+              </button>
+            )}
+
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('reports')}
+                className="p-3 rounded-2xl bg-[#FEFCE8] hover:bg-[#FEF9C3] border border-[#FDE047] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+              >
+                <FileBarChart2 className="w-4 h-4 text-[#CA8A04]" />
+                <span className="text-xs font-extrabold text-[#172554]">Daily AI Report</span>
+                <span className="text-[10px] text-[#475569]">Analytics &amp; recovery</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onViewProgress}
+              className="p-3 rounded-2xl bg-[#172554] hover:bg-[#0F172A] text-white text-left flex flex-col gap-1.5 shadow-sm transition-all cursor-pointer"
+            >
+              <TrendingUp className="w-4 h-4 text-[#38BDF8]" />
+              <span className="text-xs font-extrabold">My Progress</span>
+              <span className="text-[10px] text-white/75">Session history</span>
+            </button>
+          </div>
+
+          {onNavigate && (
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => onNavigate('assistant')}
+                className="px-4 py-2 rounded-full text-xs font-bold bg-[#F8FAFC] border border-[#DCE3F0] text-[#172554] hover:bg-[#EDE9FE]/50 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5 text-[#6D28D9]" />
+                <span>Ask AI Fitness Coach About Your Form</span>
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+      ) : (
+        <div className="p-8 rounded-3xl calm-card text-center flex flex-col items-center justify-center gap-5 print:hidden">
+          <div className="space-y-2 max-w-xl">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EDE9FE] text-[#6D28D9] text-[11px] font-extrabold uppercase tracking-wider">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Demo Preview Completed</span>
+            </span>
+            <h3 className="text-2xl font-bold text-[#172554]">
+              Want to Practice More Exercises? Please Login
+            </h3>
+            <p className="text-sm text-[#475569] leading-relaxed">
+              The public demo gives access to <strong>Basic Squats</strong>. Sign in or create a free account to unlock the full exercise library, personalized workout plans, calorie calculators, and saved progress reports.
+            </p>
+          </div>
+
+          <div className="w-full max-w-md p-4 rounded-2xl bg-[#F8FAFC] border border-[#DCE3F0] text-left text-xs text-[#172554] space-y-1.5">
+            <span className="font-extrabold text-[#6D28D9] uppercase tracking-wider text-[10px] block">
+              How to Login / Register
+            </span>
+            <p className="text-[#475569] leading-relaxed">
+              Open the <strong>Registration / Sign In</strong> section using the button below (or top navbar), enter your <strong>Name</strong>, <strong>Email</strong>, and a <strong>Password</strong> (minimum 6 characters), and sign in to unlock your full fitness dashboard.
+            </p>
+          </div>
+
+          {onGoToLogin && (
+            <button
+              type="button"
+              onClick={onGoToLogin}
+              className="px-8 py-3.5 rounded-full font-extrabold text-xs bg-gradient-to-r from-[#0EA5E9] via-[#6D28D9] to-[#F59E0B] text-white shadow-md hover:brightness-110 flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <span>Login / Register to Practice More →</span>
+            </button>
+          )}
+        </div>
+      )}
 
     </div>
   );

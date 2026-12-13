@@ -47,7 +47,7 @@ export default function SettingsPage({ onNavigate }) {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in space-y-6">
 
       <div className="relative rounded-3xl overflow-hidden hero-mesh-bg text-white p-6 shadow-xl">
         <div className="absolute inset-0 hero-grid-pattern pointer-events-none" />

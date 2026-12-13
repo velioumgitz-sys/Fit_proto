@@ -43,8 +43,12 @@ export async function requestAiCoachFeedback({
 }
 
 function generateRuleBasedAssessment(exercise, validReps, invalidReps, errors, avgAngle) {
+  if (!validReps || validReps <= 0) {
+    return `No completed repetitions were recorded for ${exercise} in this session. Ensure your full body stays clearly in camera view and complete full-range repetitions to generate a form assessment.`;
+  }
+
   const total = validReps + invalidReps;
-  const qualityRate = total > 0 ? Math.round((validReps / total) * 100) : 90;
+  const qualityRate = total > 0 ? Math.round((validReps / total) * 100) : 0;
 
   let assessment = `Completed ${validReps} clean repetitions (${qualityRate}% form adherence). Overall movement rhythm was consistent and controlled.`;
   let strengths = [

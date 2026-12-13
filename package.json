@@ -8,7 +8,8 @@
     "build": "npm run build --prefix frontend",
     "preview": "npm run preview --prefix frontend",
     "server": "npm start --prefix backend",
-    "test": "node test/cameraSwitch.test.js && node test/dualCameraSuite.test.js && node test/squatDetectionSuite.test.js && node test/pushupDetectionSuite.test.js",
+    "test:platform": "node test/platformE2E.test.js",
+    "test": "node test/cameraSwitch.test.js && node test/dualCameraSuite.test.js && node test/squatDetectionSuite.test.js && node test/pushupDetectionSuite.test.js && node test/platformE2E.test.js",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"
   },

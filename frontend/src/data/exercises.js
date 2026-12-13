@@ -249,6 +249,18 @@ export const EXERCISES = [
   }
 ];
 
+export const DEMO_VIDEO_FILES = {
+  'basic-squats': 'videos/basic-squats.mp4'
+};
+
+export const GET_DEMO_VIDEO_URL = (exerciseId) => {
+  const file = DEMO_VIDEO_FILES[exerciseId];
+  if (!file) return null;
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  const cleanBase = base.endsWith('/') ? base : `${base}/`;
+  return `${cleanBase}${file}`;
+};
+
 export const GET_EXERCISE_BY_ID = (id) => {
   return EXERCISES.find(ex => ex.id === id) || EXERCISES[0];
 };

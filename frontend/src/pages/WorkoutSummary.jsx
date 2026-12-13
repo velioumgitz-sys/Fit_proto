@@ -3,10 +3,12 @@ import {
   Sparkles, CheckCircle2, Clock, Repeat, ArrowRight, 
   RotateCcw, Home, Award, Heart, Lightbulb, Compass, 
   AlertCircle, ChevronDown, ChevronUp, Filter, Check, 
-  Printer, TrendingUp, Layers, CheckSquare, Info 
+  Printer, TrendingUp, Layers, CheckSquare, Info,
+  LayoutDashboard, Video, Utensils, FileBarChart2, Bot
 } from 'lucide-react';
 import ProgressCircle from '../components/ProgressCircle';
 import { saveWorkoutSession } from '../utils/storage';
+import { useAuth } from '../context/AuthContext';
 import confetti from 'canvas-confetti';
 
 export default function WorkoutSummary({
@@ -14,25 +16,33 @@ export default function WorkoutSummary({
   onViewProgress,
   onTryAnotherExercise,
   onReturnHome,
-  onViewAnalysis
+  onNavigate,
+  onPracticeAgain,
+  onViewAnalysis,
+  onGoToLogin
 }) {
+  const { isAuthenticated } = useAuth();
   const {
-    exerciseName = "Weighted Squats",
-    exerciseId = "weighted-squats",
-    durationSec = 180,
+    exerciseName = "Basic Squats",
+    exerciseId = "basic-squats",
+    durationSec = 0,
     repsCount = 0,
     validReps = 0,
     completedCleanReps = 0,
     completedImperfectReps = 0,
     invalidReps = 0,
     rejectedCount = 0,
-    accuracyScore = 88,
+    accuracyScore = 0,
     trackingConfidence = 96,
     aiCoachReport = "",
     repsLedger = [],
     includeBackCheck = false,
-    correctCount = 4,
-    incorrectCount = 1,
+    correctCount = 0,
+    incorrectCount = 0,
+    setsCompleted = 0,
+    targetRepsPerSet = 12,
+    capacityStopReason = "",
+    sessionTimestamp = "",
     mistakesDetected = [],
     recommendations = []
   } = summaryData || {};
@@ -40,41 +50,26 @@ export default function WorkoutSummary({
   const [selectedRepFilter, setSelectedRepFilter] = useState('all'); // 'all' | 'optimal' | 'refine'
   const [expandedRepIndex, setExpandedRepIndex] = useState(null); // Expand all by default or toggle
 
-  // Populate safe fallback reps if ledger is empty (e.g. early exit or test)
-  const displayReps = (repsLedger && repsLedger.length > 0)
-    ? repsLedger
-    : Array.from({ length: repsCount || 3 }, (_, i) => ({
-        repNumber: i + 1,
-        score: Math.max(72, 96 - i * 7),
-        rating: i === 0 ? 'Optimal Form' : (i === 1 ? 'Good Form' : 'Needs Adjustment'),
-        peakAngle: exerciseId === 'weighted-squats' ? (92 + i * 5) : (88 + i * 4),
-        durationSec: (2.3 + i * 0.2).toFixed(1),
-        goodPoints: [
-          exerciseId === 'weighted-squats' ? 'Parallel knee depth achieved (92°)' : 'Chest descended into optimal active range',
-          'Symmetric shoulder level maintained throughout movement'
-        ],
-        mistakes: i > 0 ? [
-          exerciseId === 'weighted-squats' ? 'Slight inward knee drift during ascent (valgus)' : 'Elbows flared slightly beyond 45° angle'
-        ] : [],
-        howToImprove: i > 0 
-          ? (exerciseId === 'weighted-squats' ? 'Actively drive your knees outward in line with your toes as you ascend.' : 'Keep elbows tucked at a 45° arrow angle relative to your ribs.')
-          : 'Clean repetition! Maintain this steady tempo and abdominal brace.'
-      }));
+  // Show strictly the repetitions captured in this submitted workout session
+  const displayReps = Array.isArray(repsLedger) ? repsLedger : [];
 
-  // Save to localStorage and fire gentle celebration on mount
+  // Save ONLY authentic completed sessions with reps when authenticated
   useEffect(() => {
-    saveWorkoutSession({
-      exerciseId,
-      exerciseName,
-      durationSec,
-      repsCount: repsCount || displayReps.length,
-      accuracyScore,
-      correctCount,
-      incorrectCount,
-      mistakesDetected
-    });
+    const actualReps = repsCount || displayReps.length;
+    if (isAuthenticated && actualReps > 0) {
+      saveWorkoutSession({
+        exerciseId,
+        exerciseName,
+        durationSec,
+        repsCount: actualReps,
+        accuracyScore,
+        correctCount,
+        incorrectCount,
+        mistakesDetected
+      });
+    }
 
-    if (accuracyScore >= 80) {
+    if (actualReps > 0 && accuracyScore >= 80) {
       confetti({
         particleCount: 50,
         spread: 60,
@@ -82,7 +77,7 @@ export default function WorkoutSummary({
         colors: ['#6D28D9', '#B91C1C', '#D97706', '#172554']
       });
     }
-  }, [exerciseId, exerciseName, durationSec, repsCount, accuracyScore, correctCount, incorrectCount, mistakesDetected, displayReps.length]);
+  }, [isAuthenticated, exerciseId, exerciseName, durationSec, repsCount, accuracyScore, correctCount, incorrectCount, mistakesDetected, displayReps.length]);
 
   const formatDuration = (sec) => {
     const m = Math.floor(sec / 60);
@@ -99,20 +94,20 @@ export default function WorkoutSummary({
   });
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-fade-in">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 animate-fade-in">
       
       {/* Celebration Header */}
       <div className="text-center max-w-2xl mx-auto mb-10">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#EDE9FE] text-[#172554] text-xs font-semibold mb-4 shadow-sm">
           <Sparkles className="w-3.5 h-3.5 text-[#6D28D9]" />
-          <span>Session Complete • Biomechanical Submission</span>
+          <span>Current Session Result Only • {sessionTimestamp ? new Date(sessionTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just Submitted'}</span>
         </div>
 
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-[#172554] tracking-tight">
-          Workout Analysis & Rep Breakdown
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+          This Session’s {exerciseName} Result
         </h1>
-        <p className="text-sm text-[#475569] mt-2 leading-relaxed">
-          Here is your comprehensive submission review. Every single repetition was tracked with on-device joint intelligence and scored out of 100%.
+        <p className="text-sm text-[#CBD5E1] mt-2 leading-relaxed">
+          Showing only the repetitions, sets ({setsCompleted} × {targetRepsPerSet}), and form quality captured in this submitted session.
         </p>
       </div>
 
@@ -135,6 +130,9 @@ export default function WorkoutSummary({
             <div className="mt-3 flex flex-wrap items-center gap-2 justify-center md:justify-start">
               <span className="px-3 py-1 rounded-full bg-[#F4F6FB] border border-[#DCE3F0] text-[11px] font-semibold text-[#172554] flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
+                <span>Sets Completed: {setsCompleted} ({targetRepsPerSet} reps/set)</span>
+              </span>
+              <span className="px-3 py-1 rounded-full bg-[#F4F6FB] border border-[#DCE3F0] text-[11px] font-semibold text-[#172554] flex items-center gap-1.5">
                 <span>Front View Primary</span>
               </span>
               <span className={`px-3 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1.5 ${
@@ -195,6 +193,17 @@ export default function WorkoutSummary({
           </div>
 
         </div>
+
+        {/* Capacity Stop Reason Notice (if stopped by over-capacity or fatigue guard) */}
+        {capacityStopReason && (
+          <div className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#172554] flex items-start gap-2.5 mb-6">
+            <AlertCircle className="w-5 h-5 text-[#B91C1C] shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-[#B91C1C] block font-extrabold">Session Safety Stop Triggered</strong>
+              <span className="leading-relaxed">{capacityStopReason}</span>
+            </div>
+          </div>
+        )}
 
         {/* Confidence vs Quality Clarification Banner */}
         <div className="p-3.5 rounded-xl bg-[#F4F6FB] border border-[#DCE3F0] text-[11px] text-[#475569] flex items-center gap-2 mb-6">
@@ -429,43 +438,163 @@ export default function WorkoutSummary({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 mt-8 border-t border-[#DCE3F0]">
-          <button
-            onClick={onReturnHome}
-            className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold text-[#475569] hover:text-[#172554] hover:bg-[#F4F6FB] transition-colors flex items-center justify-center gap-2"
-          >
-            <Home className="w-4 h-4" />
-            <span>Return Home</span>
-          </button>
+        {isAuthenticated ? (
+          <div className="pt-6 mt-8 border-t border-[#DCE3F0] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-black text-[#172554]">What Would You Like To Do Next?</h3>
+                <p className="text-xs text-[#64748B]">Your {exerciseName} session is saved. Pick your next useful step:</p>
+              </div>
+              {onPracticeAgain && (
+                <button
+                  type="button"
+                  onClick={onPracticeAgain}
+                  className="px-4 py-2 rounded-full bg-[#EDE9FE] hover:bg-[#6D28D9] text-[#6D28D9] hover:text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors self-start sm:self-auto cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Repeat {exerciseName}</span>
+                </button>
+              )}
+            </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-            {onViewAnalysis && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dashboard')}
+                  className="p-3 rounded-2xl bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+                >
+                  <LayoutDashboard className="w-4 h-4 text-[#0284C7]" />
+                  <span className="text-xs font-extrabold text-[#172554]">Dashboard</span>
+                  <span className="text-[10px] text-[#475569]">Overview &amp; goals</span>
+                </button>
+              )}
+
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('video-guidance')}
+                  className="p-3 rounded-2xl bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+                >
+                  <Video className="w-4 h-4 text-[#EA580C]" />
+                  <span className="text-xs font-extrabold text-[#172554]">Video Coach</span>
+                  <span className="text-[10px] text-[#475569]">Track next movement</span>
+                </button>
+              )}
+
               <button
-                onClick={onViewAnalysis}
-                className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold bg-[#EDE9FE] hover:bg-[#DCE3F0] text-[#6D28D9] border border-[#6D28D9]/30 flex items-center justify-center gap-2 transition-colors shadow-sm"
+                type="button"
+                onClick={onTryAnotherExercise}
+                className="p-3 rounded-2xl bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
               >
                 <Compass className="w-4 h-4 text-[#6D28D9]" />
-                <span>View Video Analysis</span>
+                <span className="text-xs font-extrabold text-[#172554]">Exercises</span>
+                <span className="text-[10px] text-[#475569]">Browse full library</span>
               </button>
-            )}
 
-            <button
-              onClick={onTryAnotherExercise}
-              className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold bg-[#FFFFFF] hover:bg-[#F4F6FB] text-[#172554] border border-[#DCE3F0] flex items-center justify-center gap-2 transition-colors shadow-sm"
-            >
-              <RotateCcw className="w-4 h-4 text-[#6D28D9]" />
-              <span>Practice Another Exercise</span>
-            </button>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('nutrition')}
+                  className="p-3 rounded-2xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-[#BBF7D0] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+                >
+                  <Utensils className="w-4 h-4 text-[#16A34A]" />
+                  <span className="text-xs font-extrabold text-[#172554]">Diet &amp; Meal Log</span>
+                  <span className="text-[10px] text-[#475569]">Post-workout fuel</span>
+                </button>
+              )}
 
-            <button
-              onClick={onViewProgress}
-              className="w-full sm:w-auto px-8 py-3 rounded-full text-xs font-semibold bg-[#6D28D9] hover:bg-[#5B21B6] text-white flex items-center justify-center gap-2 transition-all shadow-sm"
-            >
-              <span>View My Progress</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('reports')}
+                  className="p-3 rounded-2xl bg-[#FEFCE8] hover:bg-[#FEF9C3] border border-[#FDE047] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
+                >
+                  <FileBarChart2 className="w-4 h-4 text-[#CA8A04]" />
+                  <span className="text-xs font-extrabold text-[#172554]">Daily AI Report</span>
+                  <span className="text-[10px] text-[#475569]">Recovery &amp; volume</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onViewProgress}
+                className="p-3 rounded-2xl bg-gradient-to-br from-[#6D28D9] to-[#4F46E5] hover:brightness-110 text-white text-left flex flex-col gap-1.5 shadow-sm transition-all cursor-pointer"
+              >
+                <TrendingUp className="w-4 h-4 text-[#FCD34D]" />
+                <span className="text-xs font-extrabold">My Progress</span>
+                <span className="text-[10px] text-white/80">History &amp; form score</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {onViewAnalysis && (
+                  <button
+                    type="button"
+                    onClick={onViewAnalysis}
+                    className="px-4 py-2 rounded-full text-xs font-bold bg-[#EDE9FE] text-[#6D28D9] hover:bg-[#DDD6FE] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Compass className="w-3.5 h-3.5" />
+                    <span>View Video Analysis</span>
+                  </button>
+                )}
+                {onNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('assistant')}
+                    className="px-4 py-2 rounded-full text-xs font-bold bg-[#F8FAFC] border border-[#DCE3F0] text-[#172554] hover:bg-[#EDE9FE]/40 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Bot className="w-3.5 h-3.5 text-[#6D28D9]" />
+                    <span>Ask AI Fitness Coach</span>
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={onReturnHome}
+                className="px-4 py-2 rounded-full text-xs font-semibold text-[#64748B] hover:text-[#172554] hover:bg-[#F4F6FB] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Home className="w-3.5 h-3.5" />
+                <span>Home</span>
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 mt-8 border-t border-[#DCE3F0]">
+            <button
+              onClick={onReturnHome}
+              className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold text-[#475569] hover:text-[#172554] hover:bg-[#F4F6FB] transition-colors flex items-center justify-center gap-2"
+            >
+              <Home className="w-4 h-4" />
+              <span>Return Home</span>
+            </button>
+
+            <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+              {onViewAnalysis && (
+                <button
+                  onClick={onViewAnalysis}
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold bg-[#EDE9FE] hover:bg-[#DCE3F0] text-[#6D28D9] border border-[#6D28D9]/30 flex items-center justify-center gap-2 transition-colors shadow-sm"
+                >
+                  <Compass className="w-4 h-4 text-[#6D28D9]" />
+                  <span>View Video Analysis</span>
+                </button>
+              )}
+
+              {onGoToLogin && (
+                <button
+                  type="button"
+                  onClick={onGoToLogin}
+                  className="w-full sm:w-auto px-8 py-3 rounded-full text-xs font-bold bg-gradient-to-r from-[#0EA5E9] via-[#6D28D9] to-[#F59E0B] text-white flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
+                >
+                  <span>Login to Practice More</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
       </div>
 

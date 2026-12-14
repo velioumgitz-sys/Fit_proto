@@ -15,6 +15,7 @@ import { resolveTrackingProfileId } from '../utils/exerciseGuidance';
 import { generateProceduralExerciseVideo } from '../utils/sampleVideos';
 import { saveWorkoutSession } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
+import { getAuthToken } from '../utils/api';
 import confetti from 'canvas-confetti';
 
 export default function AnalysisResults({
@@ -28,6 +29,7 @@ export default function AnalysisResults({
   onGoToLogin
 }) {
   const { isAuthenticated } = useAuth();
+  const isLoggedIn = isAuthenticated || Boolean(getAuthToken());
   const proPlayerRef = useRef(null);
   const userPlayerRef = useRef(null);
 
@@ -237,13 +239,13 @@ export default function AnalysisResults({
             <span>Upload Another Video</span>
           </button>
 
-          {isAuthenticated && (
+          {isLoggedIn && (
             <button
               onClick={onAnalyzeAnotherExercise}
               className="px-5 py-2 rounded-full text-xs font-semibold bg-[#6D28D9] text-white hover:bg-[#5B21B6] shadow-sm flex items-center gap-2 transition-all"
             >
               <RefreshCw className="w-4 h-4" />
-              <span>Try Another Movement</span>
+              <span>Next Exercise</span>
             </button>
           )}
         </div>
@@ -552,7 +554,7 @@ export default function AnalysisResults({
                 Overall Assessment: <strong>{(isMismatch || isInsufficientData) ? 'Action Required' : analysisData.grade}</strong> ({includeBackCheck ? 'Dual Front + Back' : 'Front Focus'}).
               </span>
             </div>
-            {isAuthenticated && (
+            {isLoggedIn && (
               <button
                 onClick={onViewProgress}
                 className="text-[#172554] font-semibold hover:underline"
@@ -790,111 +792,82 @@ export default function AnalysisResults({
       </div>
 
       {/* CLOSING CTAS & SESSION ACTIONS */}
-      {isAuthenticated ? (
+      {isLoggedIn ? (
         <div className="p-6 sm:p-8 rounded-3xl calm-card flex flex-col gap-5 print:hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-xl sm:text-2xl font-black text-[#172554]">
-                Ready to Continue Training?
+                Analysis Complete — Continue or Finish?
               </h3>
               <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
-                Jump into live camera practice, log nutrition, view your daily report, or explore another guided exercise.
+                Pick your next exercise or mark your session done for the day.
               </p>
             </div>
-            {onPracticeLive && (
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
               <button
                 type="button"
-                onClick={onPracticeLive}
-                className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#EA580C] to-[#6D28D9] text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-md hover:brightness-110 self-start sm:self-auto cursor-pointer"
+                onClick={onAnalyzeAnotherExercise}
+                className="px-7 py-3.5 rounded-full font-extrabold text-xs sm:text-sm bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#14B8A6] hover:brightness-110 text-white shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <Video className="w-4 h-4" />
-                <span>Practice {exercise.name} Live</span>
+                <RefreshCw className="w-4 h-4" />
+                <span>Next Exercise</span>
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={() => (onNavigate ? onNavigate('dashboard') : onViewProgress())}
+                className="px-7 py-3.5 rounded-full font-extrabold text-xs sm:text-sm bg-gradient-to-r from-[#16A34A] to-[#0D9488] hover:brightness-110 text-white shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Done for the Day</span>
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('dashboard')}
-                className="p-3 rounded-2xl bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-              >
-                <LayoutDashboard className="w-4 h-4 text-[#0284C7]" />
-                <span className="text-xs font-extrabold text-[#172554]">Dashboard</span>
-                <span className="text-[10px] text-[#475569]">Goals &amp; today&apos;s plan</span>
-              </button>
-            )}
-
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('video-guidance')}
-                className="p-3 rounded-2xl bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-              >
-                <Video className="w-4 h-4 text-[#EA580C]" />
-                <span className="text-xs font-extrabold text-[#172554]">Video Coach</span>
-                <span className="text-[10px] text-[#475569]">All guided movements</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onAnalyzeAnotherExercise}
-              className="p-3 rounded-2xl bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4 text-[#6D28D9]" />
-              <span className="text-xs font-extrabold text-[#172554]">Exercises</span>
-              <span className="text-[10px] text-[#475569]">Pick another exercise</span>
-            </button>
-
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('nutrition')}
-                className="p-3 rounded-2xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-[#BBF7D0] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-              >
-                <Utensils className="w-4 h-4 text-[#16A34A]" />
-                <span className="text-xs font-extrabold text-[#172554]">Diet &amp; Meal Log</span>
-                <span className="text-[10px] text-[#475569]">Track protein &amp; kcal</span>
-              </button>
-            )}
-
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('reports')}
-                className="p-3 rounded-2xl bg-[#FEFCE8] hover:bg-[#FEF9C3] border border-[#FDE047] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-              >
-                <FileBarChart2 className="w-4 h-4 text-[#CA8A04]" />
-                <span className="text-xs font-extrabold text-[#172554]">Daily AI Report</span>
-                <span className="text-[10px] text-[#475569]">Analytics &amp; recovery</span>
-              </button>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-[#E2E8F0]">
+            <div className="flex flex-wrap items-center gap-2">
+              {onPracticeLive && (
+                <button
+                  type="button"
+                  onClick={onPracticeLive}
+                  className="px-4 py-2 rounded-full bg-[#FFF7ED] text-[#EA580C] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  <span>Practice {exercise.name} Live</span>
+                </button>
+              )}
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('nutrition')}
+                  className="px-4 py-2 rounded-full bg-[#F0FDF4] text-[#16A34A] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Utensils className="w-3.5 h-3.5" />
+                  <span>Log Meal</span>
+                </button>
+              )}
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('reports')}
+                  className="px-4 py-2 rounded-full bg-[#FEFCE8] text-[#CA8A04] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileBarChart2 className="w-3.5 h-3.5" />
+                  <span>Daily Report</span>
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
               onClick={onViewProgress}
-              className="p-3 rounded-2xl bg-[#172554] hover:bg-[#0F172A] text-white text-left flex flex-col gap-1.5 shadow-sm transition-all cursor-pointer"
+              className="px-4 py-2 rounded-full text-xs font-bold text-[#64748B] hover:text-[#172554] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <TrendingUp className="w-4 h-4 text-[#38BDF8]" />
-              <span className="text-xs font-extrabold">My Progress</span>
-              <span className="text-[10px] text-white/75">Session history</span>
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>My Progress</span>
             </button>
           </div>
-
-          {onNavigate && (
-            <div className="flex justify-end pt-1">
-              <button
-                type="button"
-                onClick={() => onNavigate('assistant')}
-                className="px-4 py-2 rounded-full text-xs font-bold bg-[#F8FAFC] border border-[#DCE3F0] text-[#172554] hover:bg-[#EDE9FE]/50 inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Bot className="w-3.5 h-3.5 text-[#6D28D9]" />
-                <span>Ask AI Fitness Coach About Your Form</span>
-              </button>
-            </div>
-          )}
         </div>
       ) : (
         <div className="p-8 rounded-3xl calm-card text-center flex flex-col items-center justify-center gap-5 print:hidden">

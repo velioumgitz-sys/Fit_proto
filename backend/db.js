@@ -196,6 +196,31 @@ function initSchema(db) {
       UNIQUE(user_id, activity_date)
     );
 
+    CREATE TABLE IF NOT EXISTS walking_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      activity_date TEXT NOT NULL,
+      activity_type TEXT NOT NULL DEFAULT 'walking',
+      status TEXT NOT NULL DEFAULT 'active',
+      source TEXT NOT NULL DEFAULT 'gps_sensor',
+      steps INTEGER NOT NULL DEFAULT 0,
+      distance_km REAL NOT NULL DEFAULT 0,
+      duration_sec INTEGER NOT NULL DEFAULT 0,
+      current_speed_kmh REAL NOT NULL DEFAULT 0,
+      avg_speed_kmh REAL NOT NULL DEFAULT 0,
+      calories_burned REAL NOT NULL DEFAULT 0,
+      met_value REAL NOT NULL DEFAULT 3.5,
+      weight_kg_used REAL NOT NULL DEFAULT 70,
+      started_at TEXT NOT NULL,
+      paused_at TEXT,
+      ended_at TEXT,
+      last_updated_at TEXT NOT NULL,
+      coordinates_count INTEGER NOT NULL DEFAULT 0,
+      vehicle_warnings INTEGER NOT NULL DEFAULT 0,
+      notes TEXT DEFAULT '',
+      UNIQUE(user_id, started_at)
+    );
+
     CREATE TABLE IF NOT EXISTS food_database (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -259,6 +284,47 @@ function initSchema(db) {
       UNIQUE(user_id, report_date)
     );
 
+    CREATE TABLE IF NOT EXISTS diet_profiles (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      country TEXT NOT NULL DEFAULT 'India',
+      state TEXT NOT NULL DEFAULT '',
+      city TEXT NOT NULL DEFAULT '',
+      area TEXT NOT NULL DEFAULT '',
+      living_situation TEXT NOT NULL DEFAULT 'home',
+      diet_mode TEXT NOT NULL DEFAULT 'regional',
+      cooking_setup TEXT NOT NULL DEFAULT 'Full kitchen',
+      cuisine_preferences_json TEXT NOT NULL DEFAULT '[]',
+      disliked_foods_json TEXT NOT NULL DEFAULT '[]',
+      weekly_email_consent INTEGER NOT NULL DEFAULT 0,
+      email_frequency TEXT NOT NULL DEFAULT 'weekly',
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS pg_menus (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      source_type TEXT NOT NULL DEFAULT 'manual',
+      raw_text TEXT DEFAULT '',
+      parsed_menu_json TEXT NOT NULL,
+      analysis_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS diet_email_reports (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      recipient_email TEXT NOT NULL,
+      report_week_start TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      report_json TEXT NOT NULL,
+      html_body TEXT NOT NULL,
+      delivery_status TEXT NOT NULL,
+      delivery_note TEXT DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
     CREATE INDEX IF NOT EXISTS idx_exercises_group_diff ON exercises(muscle_group, difficulty, training_style);
     CREATE INDEX IF NOT EXISTS idx_plans_user_active ON workout_plans(user_id, is_active);
@@ -267,9 +333,72 @@ function initSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_weight_user_date ON weight_history(user_id, recorded_date);
     CREATE INDEX IF NOT EXISTS idx_meas_user_date ON body_measurements(user_id, recorded_date);
     CREATE INDEX IF NOT EXISTS idx_activity_user_date ON daily_activity(user_id, activity_date);
+    CREATE INDEX IF NOT EXISTS idx_walking_sessions_user_date ON walking_sessions(user_id, activity_date DESC);
     CREATE INDEX IF NOT EXISTS idx_nutrition_user_date ON nutrition_logs(user_id, log_date);
     CREATE INDEX IF NOT EXISTS idx_reports_user_date ON daily_reports(user_id, report_date);
+    CREATE INDEX IF NOT EXISTS idx_pg_menus_user ON pg_menus(user_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_diet_email_reports_user ON diet_email_reports(user_id, created_at DESC);
   `);
+
+  // Safe non-destructive migrations for existing daily_activity tables
+  const actCols = new Set(db.prepare('PRAGMA table_info(daily_activity)').all().map(c => c.name));
+  if (!actCols.has('avg_speed_kmh')) {
+    db.exec('ALTER TABLE daily_activity ADD COLUMN avg_speed_kmh REAL NOT NULL DEFAULT 0;');
+  }
+  if (!actCols.has('manual_steps')) {
+    db.exec('ALTER TABLE daily_activity ADD COLUMN manual_steps INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!actCols.has('manual_distance_km')) {
+    db.exec('ALTER TABLE daily_activity ADD COLUMN manual_distance_km REAL NOT NULL DEFAULT 0;');
+  }
+  if (!actCols.has('manual_duration_min')) {
+    db.exec('ALTER TABLE daily_activity ADD COLUMN manual_duration_min INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  // Safe non-destructive migrations for workout_sessions calorie tracking
+  const wsCols = new Set(db.prepare('PRAGMA table_info(workout_sessions)').all().map(c => c.name));
+  if (!wsCols.has('estimated_calories')) {
+    db.exec('ALTER TABLE workout_sessions ADD COLUMN estimated_calories REAL NOT NULL DEFAULT 0;');
+  }
+  if (!wsCols.has('avg_met')) {
+    db.exec('ALTER TABLE workout_sessions ADD COLUMN avg_met REAL;');
+  }
+  if (!wsCols.has('active_duration_sec')) {
+    db.exec('ALTER TABLE workout_sessions ADD COLUMN active_duration_sec INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  // Safe non-destructive migrations for food_database regional tags, fibre & processed flag
+  const foodCols = new Set(db.prepare('PRAGMA table_info(food_database)').all().map(c => c.name));
+  if (!foodCols.has('region_tags_json')) {
+    db.exec('ALTER TABLE food_database ADD COLUMN region_tags_json TEXT NOT NULL DEFAULT "[]";');
+  }
+  if (!foodCols.has('fibre_g')) {
+    db.exec('ALTER TABLE food_database ADD COLUMN fibre_g REAL NOT NULL DEFAULT 0;');
+  }
+  if (!foodCols.has('is_processed')) {
+    db.exec('ALTER TABLE food_database ADD COLUMN is_processed INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  // Safe non-destructive migrations for nutrition_logs fibre, AI vision metadata & comparison
+  const nutCols = new Set(db.prepare('PRAGMA table_info(nutrition_logs)').all().map(c => c.name));
+  if (!nutCols.has('fibre_g')) {
+    db.exec('ALTER TABLE nutrition_logs ADD COLUMN fibre_g REAL NOT NULL DEFAULT 0;');
+  }
+  if (!nutCols.has('source_type')) {
+    db.exec('ALTER TABLE nutrition_logs ADD COLUMN source_type TEXT NOT NULL DEFAULT "manual";');
+  }
+  if (!nutCols.has('detected_ingredients_json')) {
+    db.exec('ALTER TABLE nutrition_logs ADD COLUMN detected_ingredients_json TEXT NOT NULL DEFAULT "[]";');
+  }
+  if (!nutCols.has('is_processed')) {
+    db.exec('ALTER TABLE nutrition_logs ADD COLUMN is_processed INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!nutCols.has('confidence')) {
+    db.exec('ALTER TABLE nutrition_logs ADD COLUMN confidence REAL;');
+  }
+  if (!nutCols.has('comparison_note')) {
+    db.exec('ALTER TABLE nutrition_logs ADD COLUMN comparison_note TEXT DEFAULT "";');
+  }
 }
 
 function seedReferenceTables(db) {
@@ -353,8 +482,8 @@ function seedReferenceTables(db) {
   const upsertFood = db.prepare(`
     INSERT INTO food_database (
       id, name, category, diet_type, serving_label, serving_grams,
-      calories, protein_g, carbs_g, fat_g, budget_tier, allergens_json, is_estimated
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      calories, protein_g, carbs_g, fat_g, fibre_g, budget_tier, allergens_json, region_tags_json, is_processed, is_estimated
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
       category = excluded.category,
@@ -365,8 +494,11 @@ function seedReferenceTables(db) {
       protein_g = excluded.protein_g,
       carbs_g = excluded.carbs_g,
       fat_g = excluded.fat_g,
+      fibre_g = excluded.fibre_g,
       budget_tier = excluded.budget_tier,
       allergens_json = excluded.allergens_json,
+      region_tags_json = excluded.region_tags_json,
+      is_processed = excluded.is_processed,
       is_estimated = excluded.is_estimated
   `);
 
@@ -382,8 +514,11 @@ function seedReferenceTables(db) {
       f.proteinG,
       f.carbsG,
       f.fatG,
+      f.fibreG ?? 3.5,
       f.budgetTier || 'Moderate',
       JSON.stringify(f.allergens || []),
+      JSON.stringify(f.regionTags || ['Global']),
+      f.isProcessed ? 1 : 0,
       f.isEstimated ? 1 : 0
     );
   }

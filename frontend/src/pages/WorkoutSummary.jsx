@@ -4,11 +4,12 @@ import {
   RotateCcw, Home, Award, Heart, Lightbulb, Compass, 
   AlertCircle, ChevronDown, ChevronUp, Filter, Check, 
   Printer, TrendingUp, Layers, CheckSquare, Info,
-  LayoutDashboard, Video, Utensils, FileBarChart2, Bot
+  LayoutDashboard, Video, Utensils, FileBarChart2, Bot, Flame
 } from 'lucide-react';
 import ProgressCircle from '../components/ProgressCircle';
 import { saveWorkoutSession } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
+import { getAuthToken } from '../utils/api';
 import confetti from 'canvas-confetti';
 
 export default function WorkoutSummary({
@@ -22,10 +23,14 @@ export default function WorkoutSummary({
   onGoToLogin
 }) {
   const { isAuthenticated } = useAuth();
+  const isLoggedIn = isAuthenticated || Boolean(getAuthToken());
   const {
     exerciseName = "Basic Squats",
     exerciseId = "basic-squats",
     durationSec = 0,
+    estimatedCalories = 0,
+    avgMet = null,
+    weightKgUsed = null,
     repsCount = 0,
     validReps = 0,
     completedCleanReps = 0,
@@ -56,7 +61,7 @@ export default function WorkoutSummary({
   // Save ONLY authentic completed sessions with reps when authenticated
   useEffect(() => {
     const actualReps = repsCount || displayReps.length;
-    if (isAuthenticated && actualReps > 0) {
+    if (isLoggedIn && actualReps > 0) {
       saveWorkoutSession({
         exerciseId,
         exerciseName,
@@ -77,7 +82,7 @@ export default function WorkoutSummary({
         colors: ['#6D28D9', '#B91C1C', '#D97706', '#172554']
       });
     }
-  }, [isAuthenticated, exerciseId, exerciseName, durationSec, repsCount, accuracyScore, correctCount, incorrectCount, mistakesDetected, displayReps.length]);
+  }, [isLoggedIn, exerciseId, exerciseName, durationSec, repsCount, accuracyScore, correctCount, incorrectCount, mistakesDetected, displayReps.length]);
 
   const formatDuration = (sec) => {
     const m = Math.floor(sec / 60);
@@ -151,8 +156,8 @@ export default function WorkoutSummary({
           </div>
         </div>
 
-        {/* Telemetry Metrics Grid (Formanti Multi-Tiered Rep & Confidence Breakdown) */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 my-8">
+        {/* Telemetry Metrics Grid (Formanti Multi-Tiered Rep, Confidence & Calorie Breakdown) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 my-8">
           
           <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#BBF7D0] text-center">
             <CheckCircle2 className="w-5 h-5 text-[#16A34A] mx-auto mb-1" />
@@ -186,10 +191,23 @@ export default function WorkoutSummary({
             </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0] text-center col-span-2 sm:col-span-1">
+          <div className="p-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE3F0] text-center">
             <Clock className="w-5 h-5 text-[#6D28D9] mx-auto mb-1" />
             <span className="text-[11px] text-[#475569] block font-medium">Practice Time</span>
             <span className="text-2xl font-bold font-sans text-[#172554]">{formatDuration(durationSec)}</span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-center col-span-2 sm:col-span-1">
+            <Flame className="w-5 h-5 text-[#D97706] mx-auto mb-1" />
+            <span className="text-[11px] text-[#D97706] block font-semibold">Est. Calories Burned</span>
+            <span className="text-2xl font-black font-sans text-[#172554]">
+              {Number(estimatedCalories || 0).toFixed(1)} <span className="text-xs font-bold">kcal</span>
+            </span>
+            {avgMet && (
+              <span className="text-[10px] text-[#64748B] block">
+                {avgMet} MET{weightKgUsed ? ` • ${weightKgUsed}kg` : ''}
+              </span>
+            )}
           </div>
 
         </div>
@@ -438,102 +456,52 @@ export default function WorkoutSummary({
         </div>
 
         {/* Action Buttons */}
-        {isAuthenticated ? (
-          <div className="pt-6 mt-8 border-t border-[#DCE3F0] space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        {isLoggedIn ? (
+          <div className="pt-6 mt-8 border-t border-[#DCE3F0] space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-sm font-black text-[#172554]">What Would You Like To Do Next?</h3>
-                <p className="text-xs text-[#64748B]">Your {exerciseName} session is saved. Pick your next useful step:</p>
+                <h3 className="text-base font-black text-[#172554]">Session Complete — Ready for the Next Step?</h3>
+                <p className="text-xs text-[#64748B]">Move straight into your next exercise or wrap up for today.</p>
               </div>
-              {onPracticeAgain && (
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
                 <button
                   type="button"
-                  onClick={onPracticeAgain}
-                  className="px-4 py-2 rounded-full bg-[#EDE9FE] hover:bg-[#6D28D9] text-[#6D28D9] hover:text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors self-start sm:self-auto cursor-pointer"
+                  onClick={onTryAnotherExercise}
+                  className="px-7 py-3.5 rounded-full text-xs sm:text-sm font-extrabold bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#14B8A6] hover:brightness-110 text-white shadow-lg inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Repeat {exerciseName}</span>
+                  <span>Next Exercise</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
-              )}
+
+                <button
+                  type="button"
+                  onClick={() => (onNavigate ? onNavigate('dashboard') : onViewProgress())}
+                  className="px-7 py-3.5 rounded-full text-xs sm:text-sm font-extrabold bg-gradient-to-r from-[#16A34A] to-[#0D9488] hover:brightness-110 text-white shadow-lg inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Done for the Day</span>
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('dashboard')}
-                  className="p-3 rounded-2xl bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-                >
-                  <LayoutDashboard className="w-4 h-4 text-[#0284C7]" />
-                  <span className="text-xs font-extrabold text-[#172554]">Dashboard</span>
-                  <span className="text-[10px] text-[#475569]">Overview &amp; goals</span>
-                </button>
-              )}
-
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('video-guidance')}
-                  className="p-3 rounded-2xl bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-                >
-                  <Video className="w-4 h-4 text-[#EA580C]" />
-                  <span className="text-xs font-extrabold text-[#172554]">Video Coach</span>
-                  <span className="text-[10px] text-[#475569]">Track next movement</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onTryAnotherExercise}
-                className="p-3 rounded-2xl bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-              >
-                <Compass className="w-4 h-4 text-[#6D28D9]" />
-                <span className="text-xs font-extrabold text-[#172554]">Exercises</span>
-                <span className="text-[10px] text-[#475569]">Browse full library</span>
-              </button>
-
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('nutrition')}
-                  className="p-3 rounded-2xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-[#BBF7D0] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-                >
-                  <Utensils className="w-4 h-4 text-[#16A34A]" />
-                  <span className="text-xs font-extrabold text-[#172554]">Diet &amp; Meal Log</span>
-                  <span className="text-[10px] text-[#475569]">Post-workout fuel</span>
-                </button>
-              )}
-
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('reports')}
-                  className="p-3 rounded-2xl bg-[#FEFCE8] hover:bg-[#FEF9C3] border border-[#FDE047] text-left flex flex-col gap-1.5 transition-all cursor-pointer"
-                >
-                  <FileBarChart2 className="w-4 h-4 text-[#CA8A04]" />
-                  <span className="text-xs font-extrabold text-[#172554]">Daily AI Report</span>
-                  <span className="text-[10px] text-[#475569]">Recovery &amp; volume</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={onViewProgress}
-                className="p-3 rounded-2xl bg-gradient-to-br from-[#6D28D9] to-[#4F46E5] hover:brightness-110 text-white text-left flex flex-col gap-1.5 shadow-sm transition-all cursor-pointer"
-              >
-                <TrendingUp className="w-4 h-4 text-[#FCD34D]" />
-                <span className="text-xs font-extrabold">My Progress</span>
-                <span className="text-[10px] text-white/80">History &amp; form score</span>
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0]">
               <div className="flex flex-wrap items-center gap-2">
+                {onPracticeAgain && (
+                  <button
+                    type="button"
+                    onClick={onPracticeAgain}
+                    className="px-4 py-2 rounded-full text-xs font-bold bg-[#EDE9FE] text-[#6D28D9] hover:brightness-110 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Repeat {exerciseName}</span>
+                  </button>
+                )}
                 {onViewAnalysis && (
                   <button
                     type="button"
                     onClick={onViewAnalysis}
-                    className="px-4 py-2 rounded-full text-xs font-bold bg-[#EDE9FE] text-[#6D28D9] hover:bg-[#DDD6FE] inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 rounded-full text-xs font-bold bg-[#EDE9FE] text-[#6D28D9] hover:brightness-110 inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Compass className="w-3.5 h-3.5" />
                     <span>View Video Analysis</span>
@@ -542,22 +510,32 @@ export default function WorkoutSummary({
                 {onNavigate && (
                   <button
                     type="button"
-                    onClick={() => onNavigate('assistant')}
-                    className="px-4 py-2 rounded-full text-xs font-bold bg-[#F8FAFC] border border-[#DCE3F0] text-[#172554] hover:bg-[#EDE9FE]/40 inline-flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => onNavigate('nutrition')}
+                    className="px-4 py-2 rounded-full text-xs font-bold bg-[#F0FDF4] text-[#16A34A] inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Bot className="w-3.5 h-3.5 text-[#6D28D9]" />
-                    <span>Ask AI Fitness Coach</span>
+                    <Utensils className="w-3.5 h-3.5" />
+                    <span>Log Meal</span>
+                  </button>
+                )}
+                {onNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('reports')}
+                    className="px-4 py-2 rounded-full text-xs font-bold bg-[#FEFCE8] text-[#CA8A04] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <FileBarChart2 className="w-3.5 h-3.5" />
+                    <span>Daily Report</span>
                   </button>
                 )}
               </div>
 
               <button
                 type="button"
-                onClick={onReturnHome}
-                className="px-4 py-2 rounded-full text-xs font-semibold text-[#64748B] hover:text-[#172554] hover:bg-[#F4F6FB] inline-flex items-center gap-1.5 cursor-pointer"
+                onClick={onViewProgress}
+                className="px-4 py-2 rounded-full text-xs font-bold text-[#64748B] hover:text-[#172554] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Home className="w-3.5 h-3.5" />
-                <span>Home</span>
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>My Progress</span>
               </button>
             </div>
           </div>

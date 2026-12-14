@@ -762,6 +762,125 @@ export function generateDeterministicAssistantReply(question, context) {
   );
 }
 
+/**
+ * Scientific MET-based Walking Active Calorie Engine
+ * Formula: Calories = MET × 3.5 × Weight (kg) × Duration (minutes) / 200
+ * Distinguishes estimated active walking calories from total daily expenditure (TDEE).
+ */
+export function getWalkingMetForSpeed(speedKmh = 0) {
+  const s = Math.max(0, Number(speedKmh) || 0);
+  if (s < 2.0) return { met: 2.0, intensity: 'Slow stroll' };
+  if (s < 3.2) return { met: 2.5, intensity: 'Light casual walk' };
+  if (s < 4.5) return { met: 3.0, intensity: 'Moderate walk' };
+  if (s < 5.6) return { met: 3.5, intensity: 'Brisk steady walk' };
+  if (s < 6.4) return { met: 4.3, intensity: 'Fast brisk walk' };
+  if (s < 7.5) return { met: 5.0, intensity: 'Power walking' };
+  return { met: 6.5, intensity: 'Very brisk walk' };
+}
+
+export function calculateWalkingCalories({
+  weightKg = 70,
+  speedKmh = 0,
+  durationMinutes = 0,
+  steps = 0,
+  distanceKm = 0
+} = {}) {
+  const safeWeight = clampNumber(Number(weightKg) || 70, 30, 300);
+  const safeSteps = Math.max(0, Number(steps) || 0);
+  const safeDistance = Math.max(0, Number(distanceKm) || 0);
+  let safeDuration = Math.max(0, Number(durationMinutes) || 0);
+  let effectiveSpeed = Math.max(0, Number(speedKmh) || 0);
+
+  if (effectiveSpeed <= 0 && safeDistance > 0 && safeDuration > 0) {
+    effectiveSpeed = safeDistance / (safeDuration / 60);
+  }
+  if (safeDuration <= 0 && safeSteps > 0) {
+    safeDuration = safeSteps / 100;
+    if (effectiveSpeed <= 0) effectiveSpeed = 4.5;
+  }
+  if (safeDuration <= 0) {
+    return {
+      caloriesBurned: 0,
+      metValue: 2.0,
+      intensityLabel: 'Idle',
+      speedKmhUsed: 0,
+      durationMinUsed: 0,
+      weightKgUsed: round1(safeWeight),
+      calorieType: 'active_walking_estimated',
+      formula: 'MET × 3.5 × weight(kg) × duration(min) / 200',
+      note: 'Estimated active walking calories burned (separate from total daily TDEE).'
+    };
+  }
+
+  if (effectiveSpeed <= 0) {
+    effectiveSpeed = 3.5; // Light-to-moderate standing/stepping fallback
+  }
+  // Clamp unrealistically high speed (anti-vehicle ceiling)
+  effectiveSpeed = Math.min(12, effectiveSpeed);
+
+  const { met, intensity } = getWalkingMetForSpeed(effectiveSpeed);
+  const calories = (met * 3.5 * safeWeight * safeDuration) / 200;
+
+  return {
+    caloriesBurned: Math.round(calories * 10) / 10,
+    metValue: met,
+    intensityLabel: intensity,
+    speedKmhUsed: round2(effectiveSpeed),
+    durationMinUsed: round2(safeDuration),
+    weightKgUsed: round1(safeWeight),
+    calorieType: 'active_walking_estimated',
+    formula: 'MET × 3.5 × weight(kg) × duration(min) / 200',
+    note: 'Estimated active walking calories burned (separate from total daily TDEE).'
+  };
+}
+
+/**
+ * Exercise & Intensity-specific MET Calorie Calculator for Live / Active Workouts
+ * Formula: Calories = MET × 3.5 × Weight(kg) × Duration(minutes) / 200
+ */
+const WORKOUT_EXERCISE_METS = {
+  'weighted-squats': { light: 3.0, moderate: 6.0, vigorous: 7.5 },
+  'basic-squats': { light: 2.5, moderate: 5.0, vigorous: 6.5 },
+  squats: { light: 2.5, moderate: 5.0, vigorous: 6.5 },
+  'sumo-squats': { light: 2.5, moderate: 5.0, vigorous: 6.5 },
+  lunges: { light: 2.5, moderate: 4.8, vigorous: 6.2 },
+  pushups: { light: 2.5, moderate: 4.0, vigorous: 6.0 },
+  'jumping-jacks': { light: 3.5, moderate: 6.5, vigorous: 8.0 },
+  'knee-raises': { light: 2.2, moderate: 3.8, vigorous: 4.8 },
+  'calf-raises': { light: 2.0, moderate: 3.2, vigorous: 4.0 },
+  'upright-dumbbell-row': { light: 2.5, moderate: 4.2, vigorous: 5.5 },
+  'forward-dumbbell-row': { light: 2.5, moderate: 4.2, vigorous: 5.5 }
+};
+
+export function calculateExerciseCalories({
+  exerciseId = 'basic-squats',
+  weightKg = 70,
+  activeDurationSec = 0,
+  intensity = 'moderate',
+  avgMet = null
+} = {}) {
+  const safeWeight = clampNumber(Number(weightKg) || 70, 30, 300);
+  const safeSec = Math.max(0, Number(activeDurationSec) || 0);
+  const key = String(exerciseId || 'basic-squats').toLowerCase();
+  const table = WORKOUT_EXERCISE_METS[key] || WORKOUT_EXERCISE_METS['basic-squats'];
+  const tier = ['light', 'moderate', 'vigorous'].includes(intensity) ? intensity : 'moderate';
+  const metValue = avgMet !== null && Number(avgMet) > 1.0 && Number(avgMet) <= 12.0
+    ? round2(Number(avgMet))
+    : table[tier];
+
+  if (safeSec <= 0) {
+    return { estimatedCalories: 0, avgMet: metValue, activeDurationSec: 0, weightKgUsed: round1(safeWeight) };
+  }
+
+  const calories = (metValue * 3.5 * safeWeight * (safeSec / 60)) / 200;
+  return {
+    estimatedCalories: round1(calories),
+    avgMet: metValue,
+    activeDurationSec: Math.round(safeSec),
+    weightKgUsed: round1(safeWeight)
+  };
+}
+
 function clampNumber(val, min, max) {
   if (!Number.isFinite(val)) return min;
   return Math.min(max, Math.max(min, val));

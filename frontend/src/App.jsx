@@ -4,7 +4,7 @@ import AboutModal from './components/AboutModal';
 import ErrorBoundary from './components/ErrorBoundary';
 import InnerPolygonCanvas from './components/InnerPolygonCanvas';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { api } from './utils/api';
+import { api, getAuthToken } from './utils/api';
 
 import Welcome from './pages/Welcome';
 import Dashboard from './pages/Dashboard';
@@ -35,6 +35,7 @@ import { toGuidanceExercise } from './utils/exerciseGuidance';
 
 function AppShell() {
   const { isAuthenticated } = useAuth();
+  const isLoggedIn = isAuthenticated || Boolean(getAuthToken());
 
   // Navigation State:
   // 'welcome' | 'dashboard' | 'profile' | 'exercises' | 'planner' | 'active-workout'
@@ -82,10 +83,18 @@ function AppShell() {
 
   // Navigation Handlers
   const handleStartMoving = () => {
+    if (!isLoggedIn) {
+      handleSelectSection('section-registration');
+      return;
+    }
     setCurrentScreen('dashboard');
   };
 
   const handleExploreExercises = () => {
+    if (!isLoggedIn) {
+      handleSelectSection('section-registration');
+      return;
+    }
     setCurrentScreen('exercises');
   };
 
@@ -119,12 +128,17 @@ function AppShell() {
     setDailyGoal(getDailyGoal());
     setCurrentScreen('workout-summary');
 
-    // Sync Live AI Pose session into persistent SQLite database ONLY when signed in and reps > 0
-    if (summary && isAuthenticated && (summary.repsCount || 0) > 0) {
+    // Sync Live AI Pose session into persistent SQLite database ONLY when signed in and (reps > 0 or active burn > 0)
+    if (summary && isLoggedIn && ((summary.repsCount || 0) > 0 || (summary.activeDurationSec || 0) > 0)) {
       api.createSession({
         title: `Live AI Coach: ${summary.exerciseName || selectedExercise?.name || 'Movement'}`,
         status: 'completed',
+        startedAt: summary.sessionStartTimestamp || summary.sessionTimestamp,
         durationSec: summary.durationSec || 0,
+        activeDurationSec: summary.activeDurationSec ?? 0,
+        estimatedCalories: summary.estimatedCalories ?? 0,
+        avgMet: summary.avgMet ?? null,
+        intensity: summary.intensityLevel || 'moderate',
         totalReps: summary.repsCount || 0,
         avgFormScore: summary.accuracyScore ?? null,
         exercises: [
@@ -194,6 +208,7 @@ function AppShell() {
       <Navbar
         currentScreen={currentScreen}
         activeSection={activeSection}
+        demoReturnScreen={demoReturnScreen}
         onSelectSection={handleSelectSection}
         onNavigate={setCurrentScreen}
       />

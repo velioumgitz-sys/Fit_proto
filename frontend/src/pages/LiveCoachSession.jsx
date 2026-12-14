@@ -24,6 +24,12 @@ import { dualCameraClient } from '../utils/dualCameraClient';
 import { poseSynchronizer } from '../utils/poseSynchronizer';
 import DualCameraPairModal from '../components/DualCameraPairModal';
 import { resolveTrackingProfileId } from '../utils/exerciseGuidance';
+import {
+  getExerciseMetProfile,
+  resolveLiveExerciseIntensity,
+  calculateExerciseCaloriesForDuration,
+  isLiveWorkoutActivelyExercising
+} from '../utils/workoutCalories';
 
 export default function LiveCoachSession({
   exercise,
@@ -42,14 +48,17 @@ export default function LiveCoachSession({
   const [restState, setRestState] = useState(null); // { completedSet, secondsLeft, awaitReturnReminder }
   const [threeSetPromptOpen, setThreeSetPromptOpen] = useState(false);
   const [capacityStopInfo, setCapacityStopInfo] = useState(null); // { reasonTitle, reasonDetail }
+  const [isUserPaused, setIsUserPaused] = useState(false);
   const isSessionPausedRef = useRef(false);
+  const isSessionEndedRef = useRef(false);
+  const sessionStartIsoRef = useRef(new Date().toISOString());
   const extraSetsAddedRef = useRef(0);
   const lastHandledSetRef = useRef(0);
   const capacityStopTriggeredRef = useRef(false);
   useEffect(() => { extraSetsAddedRef.current = extraSetsAdded; }, [extraSetsAdded]);
   useEffect(() => {
-    isSessionPausedRef.current = Boolean(restState || threeSetPromptOpen || capacityStopInfo);
-  }, [restState, threeSetPromptOpen, capacityStopInfo]);
+    isSessionPausedRef.current = Boolean(isUserPaused || restState || threeSetPromptOpen || capacityStopInfo || isSessionEndedRef.current);
+  }, [isUserPaused, restState, threeSetPromptOpen, capacityStopInfo]);
 
   // Setup & Camera States
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -109,7 +118,28 @@ export default function LiveCoachSession({
   const [rejectedCount, setRejectedCount] = useState(0);
   const [repCount, setRepCount] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
+  const [activeDurationSec, setActiveDurationSec] = useState(0);
+  const [liveCaloriesBurned, setLiveCaloriesBurned] = useState(0);
+  const [intensityOverride, setIntensityOverride] = useState('auto'); // 'auto' | 'light' | 'moderate' | 'vigorous'
+  const [liveIntensity, setLiveIntensity] = useState('light');
+  const [liveMetValue, setLiveMetValue] = useState(() => getExerciseMetProfile(exercise, 'light').met);
+  const [wearableHrBpm, setWearableHrBpm] = useState(null);
+  const [hrStatusMsg, setHrStatusMsg] = useState('');
+  const [isActivelyExercising, setIsActivelyExercising] = useState(false);
   const [liveAngle, setLiveAngle] = useState(null);
+
+  const weightKgUsed = Number(profile?.currentWeightKg || 70);
+  const hasProfileWeight = Boolean(profile?.currentWeightKg && Number(profile.currentWeightKg) > 0);
+  const recentRepTimestampsRef = useRef([]);
+  const lastActiveMovementAtRef = useRef(0);
+  const isPoseDetectedRef = useRef(false);
+  const metSampleSumRef = useRef(0);
+  const metSampleCountRef = useRef(0);
+  const intensityOverrideRef = useRef('auto');
+  const wearableHrRef = useRef(null);
+  const isCalibratedRef = useRef(false);
+  useEffect(() => { intensityOverrideRef.current = intensityOverride; }, [intensityOverride]);
+  useEffect(() => { wearableHrRef.current = wearableHrBpm; }, [wearableHrBpm]);
   const [trackingConfidence, setTrackingConfidence] = useState(0);
   const [formStatus, setFormStatus] = useState('attention'); // 'correct' | 'attention' | 'incorrect' | 'unavailable'
 
@@ -132,6 +162,7 @@ export default function LiveCoachSession({
 
   // Camera & Body Calibration State
   const [isCalibrated, setIsCalibrated] = useState(false);
+  useEffect(() => { isCalibratedRef.current = isCalibrated; }, [isCalibrated]);
   const [calibrationData, setCalibrationData] = useState({
     isCalibrated: false,
     stage: 'WAITING_FOR_START',
@@ -349,6 +380,11 @@ export default function LiveCoachSession({
       onStateChange: (newState, meta) => {
         engineStateRef.current = newState;
         setEngineState(newState);
+        if (['LOWERING', 'BOTTOM_POSITION', 'RISING', 'REPETITION_COMPLETED'].includes(newState) &&
+            !isSessionPausedRef.current &&
+            !isSessionEndedRef.current) {
+          lastActiveMovementAtRef.current = Date.now();
+        }
         if (meta?.message) {
           setCoachMessage(meta.message);
         }
@@ -364,6 +400,9 @@ export default function LiveCoachSession({
       }) => {
         if (isSessionPausedRef.current || capacityStopTriggeredRef.current) return;
 
+        const nowTs = Date.now();
+        recentRepTimestampsRef.current.push(nowTs);
+        lastActiveMovementAtRef.current = nowTs;
         setValidReps(prev => Math.max(prev, vR));
         setCompletedCleanReps(ccR || 0);
         setCompletedImperfectReps(ciR || 0);
@@ -455,7 +494,17 @@ export default function LiveCoachSession({
       },
       onTelemetryUpdate: (telem) => {
         const curAngle = telem.smoothedAngle || telem.primaryAngle;
-        depthPercentageRef.current = telem.depthPercentage || 0;
+        const pct = telem.depthPercentage || 0;
+        depthPercentageRef.current = pct;
+        if (
+          pct >= 18 &&
+          isCalibratedRef.current &&
+          !isSessionPausedRef.current &&
+          !isSessionEndedRef.current &&
+          !['WAITING_FOR_START', 'TRACKING_LOST'].includes(engineStateRef.current)
+        ) {
+          lastActiveMovementAtRef.current = Date.now();
+        }
         liveAngleRef.current = curAngle;
         depthTelemetryRef.current = telem;
         setDepthPercentage(telem.depthPercentage || 0);
@@ -781,19 +830,120 @@ export default function LiveCoachSession({
     };
   }, []);
 
-  // Workout Session Timer
+  // Active Workout Timer & Incremental MET Calorie Burn Accumulation
+  // Accumulates ONLY when user is actively exercising (detected movement/reps), never while standing idle
+  // Freezes cleanly during user pause, rest intervals, 3-set modal, capacity stop, and workout end
   useEffect(() => {
-    if (isCameraActive) {
+    if (isCameraActive && !isSessionEndedRef.current) {
+      if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => {
+        if (isSessionEndedRef.current || isSessionPausedRef.current) {
+          setIsActivelyExercising(false);
+          return;
+        }
+
+        const now = Date.now();
+        const curState = engineStateRef.current;
+        const movingNow = ['LOWERING', 'BOTTOM_POSITION', 'RISING', 'REPETITION_COMPLETED'].includes(curState) || depthPercentageRef.current >= 18;
+        if (isPoseDetectedRef.current && isCalibratedRef.current && movingNow) {
+          lastActiveMovementAtRef.current = now;
+        }
+
+        const activeNow = isLiveWorkoutActivelyExercising({
+          isPoseDetected: isPoseDetectedRef.current,
+          isCalibrated: isCalibratedRef.current,
+          engineState: curState,
+          depthPercentage: depthPercentageRef.current,
+          lastMovementAtMs: lastActiveMovementAtRef.current,
+          nowMs: now,
+          activeGraceMs: 6000
+        });
+        setIsActivelyExercising(activeNow);
+
+        // Rolling 60s repetition cadence
+        recentRepTimestampsRef.current = recentRepTimestampsRef.current.filter(ts => now - ts <= 60000);
+        const recentRepsPerMin = recentRepTimestampsRef.current.length;
+
         setDurationSec(prev => prev + 1);
+        if (!activeNow) {
+          return;
+        }
+
+        const nextIntensity = resolveLiveExerciseIntensity({
+          recentRepsPerMin,
+          depthPercentage: depthPercentageRef.current,
+          isCalibrated: isCalibratedRef.current,
+          manualOverride: intensityOverrideRef.current,
+          heartRateBpm: wearableHrRef.current
+        });
+
+        const slice = calculateExerciseCaloriesForDuration({
+          exercise,
+          weightKg: weightKgUsed,
+          durationSec: 1,
+          intensity: nextIntensity,
+          heartRateBpm: wearableHrRef.current
+        });
+
+        metSampleSumRef.current += slice.metValue;
+        metSampleCountRef.current += 1;
+
+        setLiveIntensity(slice.intensity);
+        setLiveMetValue(slice.metValue);
+        setActiveDurationSec(prev => prev + 1);
+        setLiveCaloriesBurned(prev => Math.round((prev + slice.calories) * 100) / 100);
       }, 1000);
     } else {
+      setIsActivelyExercising(false);
       if (timerRef.current) clearInterval(timerRef.current);
     }
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isCameraActive]);
+  }, [isCameraActive, exercise, weightKgUsed]);
+
+  // Immediately update displayed MET & intensity tier if user switches intensity override
+  useEffect(() => {
+    const resolved = resolveLiveExerciseIntensity({
+      recentRepsPerMin: recentRepTimestampsRef.current.length,
+      depthPercentage: depthPercentageRef.current,
+      isCalibrated,
+      manualOverride: intensityOverride,
+      heartRateBpm: wearableHrBpm
+    });
+    const metInfo = getExerciseMetProfile(exercise, resolved);
+    setLiveIntensity(metInfo.intensity);
+    setLiveMetValue(metInfo.met);
+  }, [intensityOverride, exercise, isCalibrated, wearableHrBpm]);
+
+  // Genuine Web Bluetooth Heart Rate Monitor connection (never fabricated!)
+  const handleConnectWearableHr = async () => {
+    if (typeof navigator === 'undefined' || !navigator.bluetooth) {
+      setHrStatusMsg('Web Bluetooth not available in this browser — using MET intensity estimation.');
+      return;
+    }
+    try {
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: ['heart_rate'] }]
+      });
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService('heart_rate');
+      const char = await service.getCharacteristic('heart_rate_measurement');
+      await char.startNotifications();
+      char.addEventListener('characteristicvaluechanged', (evt) => {
+        const value = evt.target.value;
+        const flags = value.getUint8(0);
+        const hr16 = flags & 0x01;
+        const bpm = hr16 ? value.getUint16(1, true) : value.getUint8(1);
+        if (bpm > 30 && bpm < 230) {
+          setWearableHrBpm(bpm);
+        }
+      });
+      setHrStatusMsg(`Connected: ${device.name || 'HR Monitor'}`);
+    } catch (err) {
+      setHrStatusMsg(err?.name === 'NotFoundError' ? 'HR device pairing cancelled.' : 'Could not pair Bluetooth HR monitor.');
+    }
+  };
 
   // 5. Real-time Movement & Frame Analysis Loop
   useEffect(() => {
@@ -987,6 +1137,7 @@ export default function LiveCoachSession({
 
           // 2. Real-time Pose Extraction & Telemetry Logging Buffer (Requirement 8)
           if (landmarksToDraw) {
+            isPoseDetectedRef.current = true;
             setIsPoseDetected(true);
 
             const sL = landmarksToDraw[11], sR = landmarksToDraw[12];
@@ -1044,6 +1195,7 @@ export default function LiveCoachSession({
               telemetryBufferRef.current.shift();
             }
           } else {
+            isPoseDetectedRef.current = false;
             setIsPoseDetected(false);
           }
 
@@ -1222,6 +1374,10 @@ export default function LiveCoachSession({
 
   // Handle completion and request OpenAI AI Coach Report
   const handleFinishAndSummarize = async () => {
+    if (isSessionEndedRef.current) return;
+    isSessionEndedRef.current = true;
+    isSessionPausedRef.current = true;
+    if (timerRef.current) clearInterval(timerRef.current);
     stopCamera();
     setIsAiEvaluating(true);
 
@@ -1258,11 +1414,22 @@ export default function LiveCoachSession({
 
     setIsAiEvaluating(false);
 
+    const avgMetComputed = metSampleCountRef.current > 0
+      ? Math.round((metSampleSumRef.current / metSampleCountRef.current) * 100) / 100
+      : liveMetValue;
+
     onFinishWorkout({
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       sessionTimestamp: new Date().toISOString(),
+      sessionStartTimestamp: sessionStartIsoRef.current,
       durationSec: durationSec || 0,
+      activeDurationSec: activeDurationSec || 0,
+      estimatedCalories: Math.round(liveCaloriesBurned * 10) / 10,
+      avgMet: avgMetComputed,
+      weightKgUsed,
+      intensityLevel: liveIntensity,
+      heartRateBpm: wearableHrBpm,
       repsCount: validReps,
       validReps,
       setsCompleted: Math.floor(validReps / REPS_PER_SET),
@@ -2331,6 +2498,86 @@ export default function LiveCoachSession({
                     <p className="text-[10px] font-semibold text-[#0369A1]">
                       Breath: {exercise.instructions.breathing}
                     </p>
+                  )}
+                </div>
+
+                {/* Live Estimated Calorie Burn Monitor (Fills open Card 2 space cleanly) */}
+                <div className="p-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-[#D97706] flex items-center gap-1">
+                        <Flame className="w-3.5 h-3.5" /> Live Estimated Burn
+                      </span>
+                      <div className="flex items-baseline gap-1.5 mt-0.5">
+                        <span className="text-2xl font-black text-[#172554] tabular-nums">
+                          {liveCaloriesBurned.toFixed(1)}
+                        </span>
+                        <span className="text-xs font-bold text-[#D97706]">kcal (est.)</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsUserPaused(p => !p)}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center gap-1 transition-all cursor-pointer ${
+                        isUserPaused
+                          ? 'bg-[#DCFCE7] text-[#16A34A] border border-[#86EFAC]'
+                          : 'bg-[#FEF3C7] text-[#D97706] border border-[#FDE68A]'
+                      }`}
+                    >
+                      {isUserPaused ? <Play className="w-3 h-3 fill-current" /> : <Pause className="w-3 h-3" />}
+                      <span>{isUserPaused ? 'Resume' : 'Pause'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#475569]">
+                    <span>
+                      Intensity: <strong className="capitalize text-[#172554]">{liveIntensity}</strong> ({liveMetValue.toFixed(1)} MET)
+                    </span>
+                    <span>
+                      Active: <strong className="text-[#172554]">{formatTimer(activeDurationSec)}</strong>
+                      {(isUserPaused || restState)
+                        ? <span className="text-[#D97706] font-bold"> • Paused</span>
+                        : !isActivelyExercising
+                          ? <span className="text-[#64748B] font-semibold"> • Waiting for exercise</span>
+                          : <span className="text-[#16A34A] font-bold"> • Active</span>}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1 pt-0.5">
+                    {['auto', 'light', 'moderate', 'vigorous'].map((tier) => (
+                      <button
+                        key={tier}
+                        type="button"
+                        onClick={() => setIntensityOverride(tier)}
+                        className={`flex-1 py-1 rounded-lg text-[10px] font-bold capitalize transition-colors cursor-pointer ${
+                          intensityOverride === tier
+                            ? 'bg-[#D97706] text-white'
+                            : 'bg-white/10 text-[#475569] hover:text-[#172554]'
+                        }`}
+                      >
+                        {tier === 'moderate' ? 'Mod' : tier === 'vigorous' ? 'Vig' : tier}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#64748B] pt-0.5">
+                    <span>
+                      Weight: {weightKgUsed} kg {!hasProfileWeight ? '(default)' : ''}
+                      {wearableHrBpm ? ` • HR ${wearableHrBpm} bpm` : ''}
+                    </span>
+                    {typeof navigator !== 'undefined' && navigator.bluetooth && !wearableHrBpm && (
+                      <button
+                        type="button"
+                        onClick={handleConnectWearableHr}
+                        className="text-[#0284C7] hover:underline font-bold cursor-pointer"
+                      >
+                        Pair HR
+                      </button>
+                    )}
+                  </div>
+                  {hrStatusMsg && (
+                    <span className="text-[10px] text-[#475569] block">{hrStatusMsg}</span>
                   )}
                 </div>
 

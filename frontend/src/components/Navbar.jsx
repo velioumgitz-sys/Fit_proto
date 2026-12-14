@@ -3,10 +3,12 @@ import {
   Menu, X, ChevronRight, User, Settings, History, LogOut, LayoutDashboard, Dumbbell, Utensils
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getAuthToken } from '../utils/api';
 
 export default function Navbar({
   currentScreen,
   activeSection,
+  demoReturnScreen = 'exercises',
   onSelectSection,
   onNavigate
 }) {
@@ -15,9 +17,8 @@ export default function Navbar({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileRef = useRef(null);
 
-  const showLandingNav =
-    currentScreen === 'welcome' ||
-    (!isAuthenticated && ['demo', 'live-coach', 'upload', 'analysis', 'workout-summary'].includes(currentScreen));
+  const isLoggedIn = isAuthenticated || Boolean(getAuthToken());
+  const showLandingNav = !isLoggedIn || currentScreen === 'welcome';
   const isWelcomeHero = currentScreen === 'welcome';
 
   useEffect(() => {
@@ -178,7 +179,7 @@ export default function Navbar({
 
         {/* Right Top: Double White Circle Profile Icon (Appears ONLY after Register/Login) + Mobile/Tablet Toggle */}
         <div className="pointer-events-auto flex items-center gap-2 shrink-0 justify-end ml-auto lg:ml-0">
-          {isAuthenticated && (
+          {isLoggedIn && (
             <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}

@@ -98,6 +98,14 @@ export const api = {
   // Walking & Activity
   getActivities: () => apiRequest('/api/activity'),
   saveActivity: (payload) => apiRequest('/api/activity', { method: 'POST', body: JSON.stringify(payload) }),
+  getWalkingToday: (date) => apiRequest(`/api/walking/today${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  getWalkingHistory: () => apiRequest('/api/walking/history'),
+  updateWalkingGoal: (dailyStepGoal, activityDate) => apiRequest('/api/walking/goal', { method: 'PUT', body: JSON.stringify({ dailyStepGoal, activityDate }) }),
+  startWalkingSession: (payload = {}) => apiRequest('/api/walking/sessions/start', { method: 'POST', body: JSON.stringify(payload) }),
+  updateWalkingSession: (id, payload) => apiRequest(`/api/walking/sessions/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  pauseWalkingSession: (id, payload = {}) => apiRequest(`/api/walking/sessions/${encodeURIComponent(id)}/pause`, { method: 'POST', body: JSON.stringify(payload) }),
+  resumeWalkingSession: (id) => apiRequest(`/api/walking/sessions/${encodeURIComponent(id)}/resume`, { method: 'POST', body: JSON.stringify({}) }),
+  stopWalkingSession: (id, payload = {}) => apiRequest(`/api/walking/sessions/${encodeURIComponent(id)}/stop`, { method: 'POST', body: JSON.stringify(payload) }),
 
   // Nutrition & Hydration
   getFoods: (params = {}) => {
@@ -109,6 +117,17 @@ export const api = {
   deleteNutritionLog: (id) => apiRequest(`/api/nutrition/logs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   saveWater: (payload) => apiRequest('/api/nutrition/water', { method: 'POST', body: JSON.stringify(payload) }),
   getMealSuggestions: () => apiRequest('/api/nutrition/suggestions'),
+
+  // AI Regional Diet, PG Menu & Weekly Email Intelligence
+  getDietProfile: () => apiRequest('/api/diet/profile'),
+  updateDietProfile: (payload) => apiRequest('/api/diet/profile', { method: 'PUT', body: JSON.stringify(payload) }),
+  getRegionalDietPlan: (date) => apiRequest(`/api/diet/plan${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  getPgMenus: () => apiRequest('/api/diet/pg-menus'),
+  savePgMenu: (payload) => apiRequest('/api/diet/pg-menus', { method: 'POST', body: JSON.stringify(payload) }),
+  deletePgMenu: (id) => apiRequest(`/api/diet/pg-menus/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  analyzeFoodMedia: (payload) => apiRequest('/api/diet/food-analyze', { method: 'POST', body: JSON.stringify(payload) }),
+  getWeeklyNutritionReport: (endDate) => apiRequest(`/api/diet/weekly-report${endDate ? `?endDate=${encodeURIComponent(endDate)}` : ''}`),
+  sendWeeklyNutritionEmail: (payload = {}) => apiRequest('/api/diet/weekly-report/send-email', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Reports & Analytics
   getDailyReport: (date) => apiRequest(`/api/reports/daily?date=${encodeURIComponent(date)}`),

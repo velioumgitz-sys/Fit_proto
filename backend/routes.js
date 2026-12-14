@@ -3,6 +3,8 @@ import { serializeExerciseRow } from './db.js';
 import { hashPassword, verifyPassword, signToken, extractBearerUser } from './auth.js';
 import {
   calculateFitnessMetrics,
+  calculateWalkingCalories,
+  calculateExerciseCalories,
   generateWorkoutPlan,
   generateMealSuggestions,
   buildDailyReport,
@@ -10,13 +12,25 @@ import {
   generateDeterministicAssistantReply
 } from './fitnessEngine.js';
 
-const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
+import {
+  INDIAN_STATES_REGIONS,
+  computeActivityAwareNutritionTargets,
+  generateRegionalDietPlan,
+  parseAndAnalyzePgMenu,
+  analyzeFoodMedia,
+  buildDailyFoodCoaching,
+  buildWeeklyNutritionIntelligence,
+  buildWeeklyEmailReportHtml,
+  attemptRealEmailDelivery
+} from './regionalDietEngine.js';
+
+const MAX_BODY_BYTES = 8 * 1024 * 1024; // 8 MB (supports food/PG menu image & PDF uploads)
 
 export function createApiHandler(db) {
   return async function handleApiRequest(req, res) {
     // CORS headers for dev & production flexibility
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
     if (req.method === 'OPTIONS') {
@@ -516,12 +530,46 @@ export function createApiHandler(db) {
         const sessionId = crypto.randomUUID();
         const status = body.status === 'completed' ? 'completed' : 'in_progress';
         const title = String(body.title || 'Workout Session').trim();
+        const startedAt = body.startedAt ? String(body.startedAt) : now;
+
+        // Prevent duplicate session records when client specifies explicit startedAt
+        if (body.startedAt) {
+          const existingDup = db.prepare(`
+            SELECT * FROM workout_sessions WHERE user_id = ? AND title = ? AND started_at = ? LIMIT 1
+          `).get(authUser.id, title, startedAt);
+          if (existingDup) {
+            const logs = db.prepare('SELECT * FROM exercise_logs WHERE session_id = ? ORDER BY order_index ASC').all(existingDup.id);
+            return sendJson(res, 200, { session: formatSessionRow(existingDup, logs), duplicatePrevented: true });
+          }
+        }
+
+        const profile = getFormattedProfile(db, authUser.id, authUser.name);
+        const weightKg = Number(profile.currentWeightKg || 70);
+        const durationSec = Math.max(0, Math.round(Number(body.durationSec || 0)));
+        const activeDurationSec = body.activeDurationSec != null
+          ? Math.max(0, Math.round(Number(body.activeDurationSec || 0)))
+          : durationSec;
+        const firstExId = Array.isArray(body.exercises) && body.exercises[0]?.exerciseId ? body.exercises[0].exerciseId : 'basic-squats';
+        const fallbackCal = calculateExerciseCalories({
+          exerciseId: firstExId,
+          weightKg,
+          activeDurationSec,
+          intensity: body.intensity || 'moderate',
+          avgMet: body.avgMet ?? null
+        });
+        const estimatedCalories = body.estimatedCalories != null && Number.isFinite(Number(body.estimatedCalories))
+          ? Math.max(0, Math.round(Number(body.estimatedCalories) * 10) / 10)
+          : fallbackCal.estimatedCalories;
+        const avgMet = body.avgMet != null && Number.isFinite(Number(body.avgMet))
+          ? Math.round(Number(body.avgMet) * 100) / 100
+          : fallbackCal.avgMet;
 
         db.prepare(`
           INSERT INTO workout_sessions (
             id, user_id, plan_id, day_label, title, status, started_at, completed_at,
-            duration_sec, total_volume_kg, total_reps, avg_form_score, pain_reported, difficulty_feedback, notes
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            duration_sec, total_volume_kg, total_reps, avg_form_score, pain_reported, difficulty_feedback, notes,
+            estimated_calories, avg_met, active_duration_sec
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           sessionId,
           authUser.id,
@@ -529,15 +577,18 @@ export function createApiHandler(db) {
           body.dayLabel || null,
           title,
           status,
-          body.startedAt || now,
+          startedAt,
           status === 'completed' ? now : null,
-          Number(body.durationSec || 0),
+          durationSec,
           Number(body.totalVolumeKg || 0),
           Number(body.totalReps || 0),
           body.avgFormScore ?? null,
           body.painReported ? 1 : 0,
           body.difficultyFeedback || null,
-          body.notes || ''
+          body.notes || '',
+          estimatedCalories,
+          avgMet,
+          activeDurationSec
         );
 
         const exercises = Array.isArray(body.exercises) ? body.exercises : [];
@@ -697,6 +748,25 @@ export function createApiHandler(db) {
         }
 
         const avgFormScore = formScoreCount > 0 ? Math.round((formScoreSum / formScoreCount) * 10) / 10 : (body.avgFormScore ?? null);
+        const profileForCal = getFormattedProfile(db, authUser.id, authUser.name);
+        const weightKgCal = Number(profileForCal.currentWeightKg || 70);
+        const activeDurComplete = body.activeDurationSec != null
+          ? Math.max(0, Math.round(Number(body.activeDurationSec)))
+          : durationSec;
+        const primaryExComplete = exercises[0]?.exerciseId || 'basic-squats';
+        const computedCalComplete = calculateExerciseCalories({
+          exerciseId: primaryExComplete,
+          weightKg: weightKgCal,
+          activeDurationSec: activeDurComplete,
+          intensity: body.intensity || 'moderate',
+          avgMet: body.avgMet ?? null
+        });
+        const finalEstCal = body.estimatedCalories != null && Number.isFinite(Number(body.estimatedCalories))
+          ? Math.max(0, Math.round(Number(body.estimatedCalories) * 10) / 10)
+          : computedCalComplete.estimatedCalories;
+        const finalAvgMet = body.avgMet != null && Number.isFinite(Number(body.avgMet))
+          ? Math.round(Number(body.avgMet) * 100) / 100
+          : computedCalComplete.avgMet;
 
         db.prepare(`
           UPDATE workout_sessions SET
@@ -708,7 +778,10 @@ export function createApiHandler(db) {
             avg_form_score = ?,
             pain_reported = ?,
             difficulty_feedback = ?,
-            notes = ?
+            notes = ?,
+            estimated_calories = ?,
+            avg_met = ?,
+            active_duration_sec = ?
           WHERE id = ? AND user_id = ?
         `).run(
           now,
@@ -719,6 +792,9 @@ export function createApiHandler(db) {
           painReported ? 1 : 0,
           difficultyFeedback,
           body.notes || '',
+          finalEstCal,
+          finalAvgMet,
+          activeDurComplete,
           sessionId,
           authUser.id
         );
@@ -834,57 +910,253 @@ export function createApiHandler(db) {
       if (pathname === '/api/activity' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const activityDate = String(body.activityDate || new Date().toISOString().split('T')[0]);
-        const steps = Math.max(0, Math.round(Number(body.steps || 0)));
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(activityDate)) {
+          return sendJson(res, 400, { error: 'Invalid activityDate format (expected YYYY-MM-DD).' });
+        }
+        const steps = Math.max(0, Math.min(200000, Math.round(Number(body.steps || 0))));
         const distanceKm = body.distanceKm != null && body.distanceKm !== ''
           ? Math.max(0, Math.round(Number(body.distanceKm) * 100) / 100)
           : Math.round(steps * 0.00075 * 100) / 100;
         const durationMin = body.durationMin != null && body.durationMin !== ''
           ? Math.max(0, Math.round(Number(body.durationMin)))
           : Math.round(steps / 100);
-        const paceMinPerKm = distanceKm > 0 && durationMin > 0
-          ? Math.round((durationMin / distanceKm) * 10) / 10
-          : null;
 
         const profile = getFormattedProfile(db, authUser.id, authUser.name);
         const weightKg = Number(profile.currentWeightKg || 70);
-        // Honest calorie estimate (~0.04 kcal * steps * (weight / 70))
-        const caloriesEst = Math.round(steps * 0.04 * (weightKg / 70));
-        const dailyStepGoal = Math.max(1000, Math.round(Number(body.dailyStepGoal || 8000)));
-        const source = body.source === 'health_import' ? 'health_import' : 'manual';
+        const dailyStepGoal = Math.max(1000, Math.min(100000, Math.round(Number(body.dailyStepGoal || 8000))));
+        const source = ['health_import', 'gps', 'motion_sensor', 'gps_sensor'].includes(body.source) ? body.source : 'manual';
         const now = new Date().toISOString();
+
+        // Preserve live/completed walking sessions for this date while recording manual entry
+        const sessionSum = db.prepare(`
+          SELECT COALESCE(SUM(steps), 0) AS s_steps, COALESCE(SUM(distance_km), 0) AS s_dist, COALESCE(SUM(duration_sec), 0) AS s_dur
+          FROM walking_sessions WHERE user_id = ? AND activity_date = ?
+        `).get(authUser.id, activityDate);
+
+        const manualSteps = Math.max(0, steps - Number(sessionSum?.s_steps || 0));
+        const manualDist = Math.max(0, Math.round((distanceKm - Number(sessionSum?.s_dist || 0)) * 100) / 100);
+        const manualDurMin = Math.max(0, Math.round(durationMin - Number(sessionSum?.s_dur || 0) / 60));
 
         db.prepare(`
           INSERT INTO daily_activity (
             id, user_id, activity_date, steps, distance_km, duration_min, pace_min_per_km,
-            calories_est, source, daily_step_goal, notes, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            calories_est, source, daily_step_goal, notes, updated_at,
+            avg_speed_kmh, manual_steps, manual_distance_km, manual_duration_min
+          ) VALUES (?, ?, ?, 0, 0, 0, NULL, 0, ?, ?, ?, ?, 0, ?, ?, ?)
           ON CONFLICT(user_id, activity_date) DO UPDATE SET
-            steps = excluded.steps,
-            distance_km = excluded.distance_km,
-            duration_min = excluded.duration_min,
-            pace_min_per_km = excluded.pace_min_per_km,
-            calories_est = excluded.calories_est,
             source = excluded.source,
             daily_step_goal = excluded.daily_step_goal,
             notes = excluded.notes,
+            manual_steps = excluded.manual_steps,
+            manual_distance_km = excluded.manual_distance_km,
+            manual_duration_min = excluded.manual_duration_min,
             updated_at = excluded.updated_at
         `).run(
           crypto.randomUUID(),
           authUser.id,
           activityDate,
-          steps,
-          distanceKm,
-          durationMin,
-          paceMinPerKm,
-          caloriesEst,
           source,
           dailyStepGoal,
           String(body.notes || ''),
-          now
+          now,
+          manualSteps,
+          manualDist,
+          manualDurMin
         );
+
+        syncDailyActivityFromWalkingSessions(db, authUser.id, activityDate, weightKg, dailyStepGoal, source, String(body.notes || ''));
 
         const rows = db.prepare('SELECT * FROM daily_activity WHERE user_id = ? ORDER BY activity_date DESC LIMIT 90').all(authUser.id);
         return sendJson(res, 201, { activities: rows.map(formatActivityRow) });
+      }
+
+      // --- Walking Session & Calorie Burn Monitoring ---
+      if (pathname === '/api/walking/today' && req.method === 'GET') {
+        const todayDate = String(urlObj.searchParams.get('date') || new Date().toISOString().split('T')[0]);
+        const profile = getFormattedProfile(db, authUser.id, authUser.name);
+        const weightKg = Number(profile.currentWeightKg || 70);
+        const weights = getWeightHistoryRows(db, authUser.id);
+        const metrics = calculateFitnessMetrics(profile, weights);
+
+        const activeRow = db.prepare(`
+          SELECT * FROM walking_sessions
+          WHERE user_id = ? AND status IN ('active', 'paused')
+          ORDER BY started_at DESC LIMIT 1
+        `).get(authUser.id);
+
+        const todaySessions = db.prepare(`
+          SELECT * FROM walking_sessions
+          WHERE user_id = ? AND activity_date = ?
+          ORDER BY started_at DESC
+        `).all(authUser.id, todayDate).map(formatWalkingSessionRow);
+
+        let todayActRow = db.prepare('SELECT * FROM daily_activity WHERE user_id = ? AND activity_date = ?').get(authUser.id, todayDate);
+        if (todaySessions.length > 0 || !todayActRow) {
+          todayActRow = syncDailyActivityFromWalkingSessions(db, authUser.id, todayDate, weightKg);
+        }
+
+        const todayActivity = formatActivityRow(todayActRow);
+        const progressPct = Math.min(100, Math.round((Number(todayActivity.steps || 0) / Math.max(1, Number(todayActivity.dailyStepGoal || 8000))) * 100));
+
+        return sendJson(res, 200, {
+          activityDate: todayDate,
+          todayActivity,
+          progressPct,
+          activeSession: activeRow ? formatWalkingSessionRow(activeRow) : null,
+          todaySessions,
+          weightKg,
+          estimatedTdee: metrics.tdee,
+          calorieNote: 'Active walking calories are estimated with MET × 3.5 × weight(kg) × duration(min) / 200 and tracked separately from your total daily TDEE.'
+        });
+      }
+
+      if (pathname === '/api/walking/history' && req.method === 'GET') {
+        const sessions = db.prepare(`
+          SELECT * FROM walking_sessions
+          WHERE user_id = ?
+          ORDER BY started_at DESC LIMIT 100
+        `).all(authUser.id).map(formatWalkingSessionRow);
+        const dailyHistory = db.prepare(`
+          SELECT * FROM daily_activity
+          WHERE user_id = ?
+          ORDER BY activity_date DESC LIMIT 90
+        `).all(authUser.id).map(formatActivityRow);
+        return sendJson(res, 200, { sessions, dailyHistory });
+      }
+
+      if (pathname === '/api/walking/goal' && req.method === 'PUT') {
+        const body = await readJsonBody(req);
+        const dailyStepGoal = Math.round(Number(body.dailyStepGoal));
+        if (!Number.isFinite(dailyStepGoal) || dailyStepGoal < 1000 || dailyStepGoal > 50000) {
+          return sendJson(res, 400, { error: 'Daily step goal must be between 1,000 and 50,000 steps.' });
+        }
+        const activityDate = String(body.activityDate || new Date().toISOString().split('T')[0]);
+        const profile = getFormattedProfile(db, authUser.id, authUser.name);
+        const weightKg = Number(profile.currentWeightKg || 70);
+        const updatedRow = syncDailyActivityFromWalkingSessions(db, authUser.id, activityDate, weightKg, dailyStepGoal);
+        return sendJson(res, 200, {
+          dailyStepGoal,
+          todayActivity: formatActivityRow(updatedRow)
+        });
+      }
+
+      if (pathname === '/api/walking/sessions/start' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const existingActive = db.prepare(`
+          SELECT * FROM walking_sessions
+          WHERE user_id = ? AND status IN ('active', 'paused')
+          ORDER BY started_at DESC LIMIT 1
+        `).get(authUser.id);
+
+        if (existingActive) {
+          return sendJson(res, 409, {
+            error: 'A walking session is already active or paused. Resume or stop it before starting a new walk.',
+            session: formatWalkingSessionRow(existingActive)
+          });
+        }
+
+        const now = new Date().toISOString();
+        const activityDate = String(body.activityDate || now.split('T')[0]);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(activityDate)) {
+          return sendJson(res, 400, { error: 'Invalid activityDate format.' });
+        }
+
+        const profile = getFormattedProfile(db, authUser.id, authUser.name);
+        const weightKg = Number(profile.currentWeightKg || 70);
+        const source = ['gps', 'motion_sensor', 'gps_sensor', 'manual'].includes(body.source) ? body.source : 'gps_sensor';
+        const activityType = String(body.activityType || 'walking').slice(0, 40);
+        const id = crypto.randomUUID();
+
+        db.prepare(`
+          INSERT INTO walking_sessions (
+            id, user_id, activity_date, activity_type, status, source,
+            steps, distance_km, duration_sec, current_speed_kmh, avg_speed_kmh,
+            calories_burned, met_value, weight_kg_used, started_at, last_updated_at, notes
+          ) VALUES (?, ?, ?, ?, 'active', ?, 0, 0, 0, 0, 0, 0, 2.0, ?, ?, ?, ?)
+        `).run(id, authUser.id, activityDate, activityType, source, weightKg, now, now, String(body.notes || ''));
+
+        const created = db.prepare('SELECT * FROM walking_sessions WHERE id = ?').get(id);
+        return sendJson(res, 201, { session: formatWalkingSessionRow(created) });
+      }
+
+      if (pathname.startsWith('/api/walking/sessions/') && req.method === 'PATCH') {
+        const sessionId = pathname.slice('/api/walking/sessions/'.length);
+        const session = db.prepare('SELECT * FROM walking_sessions WHERE id = ? AND user_id = ?').get(sessionId, authUser.id);
+        if (!session) return sendJson(res, 404, { error: 'Walking session not found.' });
+        if (session.status === 'completed') {
+          return sendJson(res, 400, { error: 'Cannot update an already completed walking session.' });
+        }
+
+        const body = await readJsonBody(req);
+        const profile = getFormattedProfile(db, authUser.id, authUser.name);
+        const weightKg = Number(profile.currentWeightKg || session.weight_kg_used || 70);
+        const updated = updateWalkingSessionMetrics(db, session, body, weightKg);
+        const todayAct = syncDailyActivityFromWalkingSessions(db, authUser.id, updated.activity_date, weightKg);
+
+        return sendJson(res, 200, {
+          session: formatWalkingSessionRow(updated),
+          todayActivity: formatActivityRow(todayAct)
+        });
+      }
+
+      if (pathname.startsWith('/api/walking/sessions/') && pathname.endsWith('/pause') && req.method === 'POST') {
+        const sessionId = pathname.slice('/api/walking/sessions/'.length, -'/pause'.length);
+        const session = db.prepare('SELECT * FROM walking_sessions WHERE id = ? AND user_id = ?').get(sessionId, authUser.id);
+        if (!session) return sendJson(res, 404, { error: 'Walking session not found.' });
+        if (session.status === 'completed') {
+          return sendJson(res, 400, { error: 'Completed walking session cannot be paused.' });
+        }
+
+        const body = await readJsonBody(req);
+        const profile = getFormattedProfile(db, authUser.id, authUser.name);
+        const weightKg = Number(profile.currentWeightKg || session.weight_kg_used || 70);
+        const now = new Date().toISOString();
+        const merged = updateWalkingSessionMetrics(db, session, body, weightKg, { status: 'paused', pausedAt: now });
+        const todayAct = syncDailyActivityFromWalkingSessions(db, authUser.id, merged.activity_date, weightKg);
+
+        return sendJson(res, 200, {
+          session: formatWalkingSessionRow(merged),
+          todayActivity: formatActivityRow(todayAct)
+        });
+      }
+
+      if (pathname.startsWith('/api/walking/sessions/') && pathname.endsWith('/resume') && req.method === 'POST') {
+        const sessionId = pathname.slice('/api/walking/sessions/'.length, -'/resume'.length);
+        const session = db.prepare('SELECT * FROM walking_sessions WHERE id = ? AND user_id = ?').get(sessionId, authUser.id);
+        if (!session) return sendJson(res, 404, { error: 'Walking session not found.' });
+        if (session.status === 'completed') {
+          return sendJson(res, 400, { error: 'Completed walking session cannot be resumed.' });
+        }
+
+        const now = new Date().toISOString();
+        db.prepare(`
+          UPDATE walking_sessions SET status = 'active', paused_at = NULL, last_updated_at = ?
+          WHERE id = ? AND user_id = ?
+        `).run(now, sessionId, authUser.id);
+
+        const updated = db.prepare('SELECT * FROM walking_sessions WHERE id = ?').get(sessionId);
+        return sendJson(res, 200, { session: formatWalkingSessionRow(updated) });
+      }
+
+      if (pathname.startsWith('/api/walking/sessions/') && pathname.endsWith('/stop') && req.method === 'POST') {
+        const sessionId = pathname.slice('/api/walking/sessions/'.length, -'/stop'.length);
+        const session = db.prepare('SELECT * FROM walking_sessions WHERE id = ? AND user_id = ?').get(sessionId, authUser.id);
+        if (!session) return sendJson(res, 404, { error: 'Walking session not found.' });
+        if (session.status === 'completed') {
+          return sendJson(res, 200, { session: formatWalkingSessionRow(session) });
+        }
+
+        const body = await readJsonBody(req);
+        const profile = getFormattedProfile(db, authUser.id, authUser.name);
+        const weightKg = Number(profile.currentWeightKg || session.weight_kg_used || 70);
+        const now = new Date().toISOString();
+        const completed = updateWalkingSessionMetrics(db, session, body, weightKg, { status: 'completed', endedAt: now, pausedAt: null });
+        const todayAct = syncDailyActivityFromWalkingSessions(db, authUser.id, completed.activity_date, weightKg);
+
+        return sendJson(res, 200, {
+          session: formatWalkingSessionRow(completed),
+          todayActivity: formatActivityRow(todayAct)
+        });
       }
 
       // --- Nutrition & Hydration ---
@@ -914,6 +1186,12 @@ export function createApiHandler(db) {
         let proteinG = Number(body.proteinG || 0);
         let carbsG = Number(body.carbsG || 0);
         let fatG = Number(body.fatG || 0);
+        let fibreG = Number(body.fibreG || 0);
+        let isProcessed = body.isProcessed ? 1 : 0;
+        const sourceType = String(body.sourceType || (body.foodId ? 'database' : 'manual'));
+        const detectedIngredientsJson = JSON.stringify(Array.isArray(body.detectedIngredients) ? body.detectedIngredients : []);
+        const confidence = body.confidence != null ? Number(body.confidence) : null;
+        const comparisonNote = String(body.comparisonNote || '');
 
         if (body.foodId) {
           const food = db.prepare('SELECT * FROM food_database WHERE id = ?').get(body.foodId);
@@ -924,6 +1202,8 @@ export function createApiHandler(db) {
           proteinG = Math.round(food.protein_g * servings * 10) / 10;
           carbsG = Math.round(food.carbs_g * servings * 10) / 10;
           fatG = Math.round(food.fat_g * servings * 10) / 10;
+          fibreG = Math.round((food.fibre_g || 0) * servings * 10) / 10;
+          isProcessed = food.is_processed ? 1 : 0;
         } else if (!foodName || calories < 0) {
           return sendJson(res, 400, { error: 'Please specify a food name and valid calorie estimate.' });
         }
@@ -931,8 +1211,9 @@ export function createApiHandler(db) {
         db.prepare(`
           INSERT INTO nutrition_logs (
             id, user_id, log_date, meal_type, food_id, food_name, servings, serving_label,
-            calories, protein_g, carbs_g, fat_g, is_estimated, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+            calories, protein_g, carbs_g, fat_g, fibre_g, source_type, detected_ingredients_json,
+            is_processed, confidence, comparison_note, is_estimated, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
         `).run(
           crypto.randomUUID(),
           authUser.id,
@@ -946,6 +1227,12 @@ export function createApiHandler(db) {
           proteinG,
           carbsG,
           fatG,
+          fibreG,
+          sourceType,
+          detectedIngredientsJson,
+          isProcessed,
+          confidence,
+          comparisonNote,
           now
         );
 
@@ -985,6 +1272,313 @@ export function createApiHandler(db) {
         const foods = db.prepare('SELECT * FROM food_database').all().map(formatFoodRow);
         const suggestions = generateMealSuggestions(profile, metrics.recommended, foods);
         return sendJson(res, 200, suggestions);
+      }
+
+      // --- AI Regional Diet, PG Menu Intelligence, Vision Food Analysis & Weekly Email ---
+      if (pathname === '/api/diet/profile' && req.method === 'GET') {
+        const dietProfile = getFormattedDietProfile(db, authUser.id);
+        const profile = getFormattedProfile(db, authUser.id, authUser.name);
+        return sendJson(res, 200, {
+          dietProfile,
+          regions: INDIAN_STATES_REGIONS,
+          existingFitnessProfile: {
+            age: profile.age,
+            sex: profile.sex,
+            heightCm: profile.heightCm,
+            currentWeightKg: profile.currentWeightKg,
+            targetWeightKg: profile.targetWeightKg,
+            primaryGoal: profile.primaryGoal,
+            dietaryPreference: profile.dietaryPreference,
+            budgetTier: profile.budgetTier,
+            allergies: profile.allergies,
+            activityLevel: profile.activityLevel
+          }
+        });
+      }
+
+      if (pathname === '/api/diet/profile' && req.method === 'PUT') {
+        const body = await readJsonBody(req);
+        const now = new Date().toISOString();
+        const existing = getFormattedDietProfile(db, authUser.id);
+
+        const country = String(body.country ?? existing.country ?? 'India').trim() || 'India';
+        const state = String(body.state ?? existing.state ?? '').trim();
+        const city = String(body.city ?? existing.city ?? '').trim();
+        const area = String(body.area ?? existing.area ?? '').trim();
+        const livingRaw = String(body.livingSituation ?? existing.livingSituation ?? 'home').toLowerCase();
+        const livingSituation = ['pg', 'rented', 'home'].includes(livingRaw) ? livingRaw : 'home';
+        const modeRaw = String(body.dietMode ?? existing.dietMode ?? 'regional').toLowerCase();
+        const dietMode = ['regional', 'fitness'].includes(modeRaw) ? modeRaw : 'regional';
+        const cookingSetup = String(body.cookingSetup ?? existing.cookingSetup ?? (livingSituation === 'rented' ? 'Induction / Kettle' : 'Full kitchen')).trim();
+        const cuisinePreferences = Array.isArray(body.cuisinePreferences) ? body.cuisinePreferences : existing.cuisinePreferences;
+        const dislikedFoods = Array.isArray(body.dislikedFoods) ? body.dislikedFoods : existing.dislikedFoods;
+        const weeklyEmailConsent = body.weeklyEmailConsent !== undefined ? (body.weeklyEmailConsent ? 1 : 0) : (existing.weeklyEmailConsent ? 1 : 0);
+
+        // Optional convenience update of dietaryPreference / budgetTier in existing user_profiles if user edits them here
+        if (body.dietaryPreference !== undefined || body.budgetTier !== undefined) {
+          db.prepare(`
+            UPDATE user_profiles SET
+              dietary_preference = COALESCE(?, dietary_preference),
+              budget_tier = COALESCE(?, budget_tier),
+              updated_at = ?
+            WHERE user_id = ?
+          `).run(body.dietaryPreference || null, body.budgetTier || null, now, authUser.id);
+        }
+
+        db.prepare(`
+          INSERT INTO diet_profiles (
+            user_id, country, state, city, area, living_situation, diet_mode, cooking_setup,
+            cuisine_preferences_json, disliked_foods_json, weekly_email_consent, email_frequency, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'weekly', ?)
+          ON CONFLICT(user_id) DO UPDATE SET
+            country = excluded.country,
+            state = excluded.state,
+            city = excluded.city,
+            area = excluded.area,
+            living_situation = excluded.living_situation,
+            diet_mode = excluded.diet_mode,
+            cooking_setup = excluded.cooking_setup,
+            cuisine_preferences_json = excluded.cuisine_preferences_json,
+            disliked_foods_json = excluded.disliked_foods_json,
+            weekly_email_consent = excluded.weekly_email_consent,
+            updated_at = excluded.updated_at
+        `).run(
+          authUser.id,
+          country,
+          state,
+          city,
+          area,
+          livingSituation,
+          dietMode,
+          cookingSetup,
+          JSON.stringify(cuisinePreferences || []),
+          JSON.stringify(dislikedFoods || []),
+          weeklyEmailConsent,
+          now
+        );
+
+        return sendJson(res, 200, { dietProfile: getFormattedDietProfile(db, authUser.id) });
+      }
+
+      if (pathname === '/api/diet/plan' && req.method === 'GET') {
+        const date = urlObj.searchParams.get('date') || new Date().toISOString().split('T')[0];
+        const ctx = buildUserDietContext(db, authUser, date);
+        const plan = generateRegionalDietPlan(ctx);
+        const dailyCoaching = buildDailyFoodCoaching({
+          logs: ctx.todayNutrition,
+          adjustedTargets: ctx.adjustedTargets,
+          recommendedPlan: plan
+        });
+        return sendJson(res, 200, {
+          date,
+          dietProfile: ctx.dietProfile,
+          plan,
+          dailyCoaching,
+          fitnessSnapshot: {
+            age: ctx.profile.age,
+            heightCm: ctx.profile.heightCm,
+            currentWeightKg: ctx.profile.currentWeightKg,
+            targetWeightKg: ctx.profile.targetWeightKg,
+            primaryGoal: ctx.profile.primaryGoal,
+            activityLevel: ctx.profile.activityLevel,
+            todayWorkoutCalories: ctx.adjustedTargets.todayWorkoutCalories,
+            todayWorkoutMinutes: ctx.adjustedTargets.todayWorkoutMinutes,
+            todaySteps: ctx.adjustedTargets.todaySteps
+          }
+        });
+      }
+
+      if (pathname === '/api/diet/pg-menus' && req.method === 'GET') {
+        const menus = db.prepare('SELECT * FROM pg_menus WHERE user_id = ? ORDER BY updated_at DESC LIMIT 10').all(authUser.id).map(formatPgMenuRow);
+        return sendJson(res, 200, { menus });
+      }
+
+      if (pathname === '/api/diet/pg-menus' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const today = new Date().toISOString().split('T')[0];
+        const ctx = buildUserDietContext(db, authUser, today);
+
+        const parsed = await parseAndAnalyzePgMenu({
+          title: body.title || 'My PG Weekly Menu',
+          sourceType: body.sourceType || 'manual',
+          menuText: body.menuText || '',
+          structuredDays: body.structuredDays || null,
+          fileDataUrl: body.fileDataUrl || '',
+          profile: ctx.profile,
+          dietProfile: ctx.dietProfile,
+          adjustedTargets: ctx.adjustedTargets
+        });
+
+        const id = crypto.randomUUID();
+        const now = new Date().toISOString();
+        db.prepare(`
+          INSERT INTO pg_menus (id, user_id, title, source_type, raw_text, parsed_menu_json, analysis_json, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          authUser.id,
+          parsed.title,
+          parsed.sourceType,
+          parsed.rawText,
+          JSON.stringify(parsed.parsedMenu),
+          JSON.stringify(parsed.analysis),
+          now,
+          now
+        );
+
+        const row = db.prepare('SELECT * FROM pg_menus WHERE id = ?').get(id);
+        return sendJson(res, 201, {
+          pgMenu: formatPgMenuRow(row),
+          extractionMethod: parsed.extractionMethod,
+          extractionNotice: parsed.extractionNotice
+        });
+      }
+
+      if (pathname.startsWith('/api/diet/pg-menus/') && req.method === 'DELETE') {
+        const id = pathname.slice('/api/diet/pg-menus/'.length);
+        db.prepare('DELETE FROM pg_menus WHERE id = ? AND user_id = ?').run(id, authUser.id);
+        return sendJson(res, 200, { deleted: true });
+      }
+
+      if (pathname === '/api/diet/food-analyze' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const date = String(body.date || new Date().toISOString().split('T')[0]);
+        const mealType = String(body.mealType || 'Lunch');
+        const ctx = buildUserDietContext(db, authUser, date);
+        const plan = generateRegionalDietPlan(ctx);
+        const recommendedMeal = plan.activePlan?.meals?.find(m => m.mealType.toLowerCase() === mealType.toLowerCase()) || null;
+        const foods = db.prepare('SELECT * FROM food_database').all().map(formatFoodRow);
+
+        const result = await analyzeFoodMedia({
+          imageDataUrl: body.imageDataUrl || '',
+          keyframeDataUrls: Array.isArray(body.keyframeDataUrls) ? body.keyframeDataUrls : [],
+          mediaType: body.mediaType === 'video' ? 'video' : 'photo',
+          mealType,
+          userNote: body.userNote || '',
+          dietProfile: ctx.dietProfile,
+          adjustedTargets: ctx.adjustedTargets,
+          recommendedMeal,
+          seedFoods: foods
+        });
+
+        return sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/diet/weekly-report' && req.method === 'GET') {
+        const endDate = urlObj.searchParams.get('endDate') || new Date().toISOString().split('T')[0];
+        const ctx = buildUserDietContext(db, authUser, endDate);
+
+        const endObj = new Date(`${endDate}T12:00:00Z`);
+        const startObj = new Date(endObj);
+        startObj.setUTCDate(endObj.getUTCDate() - 6);
+        const startDate = startObj.toISOString().split('T')[0];
+
+        const logsLast7Days = db.prepare('SELECT * FROM nutrition_logs WHERE user_id = ? AND log_date >= ? AND log_date <= ? ORDER BY log_date ASC')
+          .all(authUser.id, startDate, endDate).map(formatNutritionRow);
+        const sessionsLast7Days = db.prepare('SELECT * FROM workout_sessions WHERE user_id = ? AND started_at >= ? ORDER BY started_at DESC')
+          .all(authUser.id, `${startDate}T00:00:00`);
+        const activitiesLast7Days = db.prepare('SELECT * FROM daily_activity WHERE user_id = ? AND activity_date >= ? AND activity_date <= ? ORDER BY activity_date ASC')
+          .all(authUser.id, startDate, endDate).map(formatActivityRow);
+
+        const weeklyReport = buildWeeklyNutritionIntelligence({
+          endDate,
+          profile: ctx.profile,
+          dietProfile: ctx.dietProfile,
+          adjustedTargets: ctx.adjustedTargets,
+          logsLast7Days,
+          sessionsLast7Days,
+          activitiesLast7Days,
+          pgMenu: ctx.pgMenu
+        });
+
+        const emailHistory = db.prepare('SELECT id, recipient_email, report_week_start, subject, delivery_status, delivery_note, created_at FROM diet_email_reports WHERE user_id = ? ORDER BY created_at DESC LIMIT 10')
+          .all(authUser.id);
+
+        return sendJson(res, 200, {
+          weeklyReport,
+          weeklyEmailConsent: ctx.dietProfile.weeklyEmailConsent,
+          registeredEmail: authUser.email,
+          emailHistory
+        });
+      }
+
+      if (pathname === '/api/diet/weekly-report/send-email' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const endDate = String(body.endDate || new Date().toISOString().split('T')[0]);
+        const ctx = buildUserDietContext(db, authUser, endDate);
+
+        if (body.confirmConsent) {
+          const now = new Date().toISOString();
+          db.prepare(`
+            INSERT INTO diet_profiles (user_id, weekly_email_consent, updated_at)
+            VALUES (?, 1, ?)
+            ON CONFLICT(user_id) DO UPDATE SET weekly_email_consent = 1, updated_at = excluded.updated_at
+          `).run(authUser.id, now);
+          ctx.dietProfile.weeklyEmailConsent = true;
+        }
+
+        if (!ctx.dietProfile.weeklyEmailConsent) {
+          return sendJson(res, 400, { error: 'Explicit user consent is required before generating or sending weekly email reports.' });
+        }
+
+        const endObj = new Date(`${endDate}T12:00:00Z`);
+        const startObj = new Date(endObj);
+        startObj.setUTCDate(endObj.getUTCDate() - 6);
+        const startDate = startObj.toISOString().split('T')[0];
+
+        const logsLast7Days = db.prepare('SELECT * FROM nutrition_logs WHERE user_id = ? AND log_date >= ? AND log_date <= ? ORDER BY log_date ASC')
+          .all(authUser.id, startDate, endDate).map(formatNutritionRow);
+        const sessionsLast7Days = db.prepare('SELECT * FROM workout_sessions WHERE user_id = ? AND started_at >= ? ORDER BY started_at DESC')
+          .all(authUser.id, `${startDate}T00:00:00`);
+        const activitiesLast7Days = db.prepare('SELECT * FROM daily_activity WHERE user_id = ? AND activity_date >= ? AND activity_date <= ? ORDER BY activity_date ASC')
+          .all(authUser.id, startDate, endDate).map(formatActivityRow);
+
+        const weeklyReport = buildWeeklyNutritionIntelligence({
+          endDate,
+          profile: ctx.profile,
+          dietProfile: ctx.dietProfile,
+          adjustedTargets: ctx.adjustedTargets,
+          logsLast7Days,
+          sessionsLast7Days,
+          activitiesLast7Days,
+          pgMenu: ctx.pgMenu
+        });
+
+        const recipient = authUser.email;
+        const { subject, html } = buildWeeklyEmailReportHtml({ user: authUser, dietProfile: ctx.dietProfile, weeklyReport });
+        const delivery = await attemptRealEmailDelivery({ to: recipient, subject, html });
+
+        const reportId = crypto.randomUUID();
+        const now = new Date().toISOString();
+        db.prepare(`
+          INSERT INTO diet_email_reports (
+            id, user_id, recipient_email, report_week_start, subject, report_json, html_body, delivery_status, delivery_note, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          reportId,
+          authUser.id,
+          recipient,
+          weeklyReport.periodStart,
+          subject,
+          JSON.stringify(weeklyReport),
+          html,
+          delivery.deliveryStatus,
+          delivery.deliveryNote,
+          now
+        );
+
+        return sendJson(res, 201, {
+          emailReport: {
+            id: reportId,
+            recipientEmail: recipient,
+            reportWeekStart: weeklyReport.periodStart,
+            subject,
+            htmlBody: html,
+            deliveryStatus: delivery.deliveryStatus,
+            deliveryNote: delivery.deliveryNote,
+            createdAt: now
+          }
+        });
       }
 
       // --- Daily AI Reports & Weekly/Monthly Analytics ---
@@ -1268,19 +1862,205 @@ function formatMeasurementRow(r) {
 }
 
 function formatActivityRow(r) {
+  if (!r) return null;
+  const dist = Number(r.distance_km || 0);
+  const durMin = Number(r.duration_min || 0);
+  const computedSpeed = dist > 0 && durMin > 0 ? Math.round((dist / (durMin / 60)) * 100) / 100 : 0;
   return {
     id: r.id,
     activityDate: r.activity_date,
     steps: r.steps,
-    distanceKm: r.distance_km,
-    durationMin: r.duration_min,
+    distanceKm: dist,
+    durationMin: durMin,
     paceMinPerKm: r.pace_min_per_km,
+    avgSpeedKmh: Number(r.avg_speed_kmh || computedSpeed || 0),
     caloriesEst: r.calories_est,
     source: r.source,
     dailyStepGoal: r.daily_step_goal,
     notes: r.notes,
     updatedAt: r.updated_at
   };
+}
+
+function formatWalkingSessionRow(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    activityDate: r.activity_date,
+    activityType: r.activity_type,
+    status: r.status,
+    source: r.source,
+    steps: r.steps,
+    distanceKm: r.distance_km,
+    durationSec: r.duration_sec,
+    currentSpeedKmh: r.current_speed_kmh,
+    avgSpeedKmh: r.avg_speed_kmh,
+    caloriesBurned: r.calories_burned,
+    metValue: r.met_value,
+    weightKgUsed: r.weight_kg_used,
+    startedAt: r.started_at,
+    pausedAt: r.paused_at,
+    endedAt: r.ended_at,
+    lastUpdatedAt: r.last_updated_at,
+    coordinatesCount: r.coordinates_count,
+    vehicleWarnings: r.vehicle_warnings,
+    notes: r.notes
+  };
+}
+
+function updateWalkingSessionMetrics(db, session, body = {}, weightKg = 70, overrides = {}) {
+  const steps = body.steps != null
+    ? Math.max(Number(session.steps || 0), Math.min(200000, Math.round(Number(body.steps || 0))))
+    : Number(session.steps || 0);
+  const distanceKm = body.distanceKm != null
+    ? Math.max(Number(session.distance_km || 0), Math.round(Number(body.distanceKm || 0) * 1000) / 1000)
+    : Number(session.distance_km || 0);
+  const durationSec = body.durationSec != null
+    ? Math.max(Number(session.duration_sec || 0), Math.round(Number(body.durationSec || 0)))
+    : Number(session.duration_sec || 0);
+  const currentSpeedKmh = body.currentSpeedKmh != null
+    ? Math.max(0, Math.min(15, Math.round(Number(body.currentSpeedKmh || 0) * 100) / 100))
+    : Number(session.current_speed_kmh || 0);
+  const avgSpeedKmh = durationSec > 0 && distanceKm > 0
+    ? Math.min(12, Math.round((distanceKm / (durationSec / 3600)) * 100) / 100)
+    : Number(session.avg_speed_kmh || 0);
+
+  const calResult = calculateWalkingCalories({
+    weightKg,
+    speedKmh: avgSpeedKmh || currentSpeedKmh,
+    durationMinutes: durationSec / 60,
+    steps,
+    distanceKm
+  });
+
+  const nextStatus = overrides.status || session.status;
+  const pausedAt = overrides.pausedAt !== undefined ? overrides.pausedAt : session.paused_at;
+  const endedAt = overrides.endedAt !== undefined ? overrides.endedAt : session.ended_at;
+  const source = body.source && ['gps', 'motion_sensor', 'gps_sensor', 'manual'].includes(body.source) ? body.source : session.source;
+  const coordsCount = body.coordinatesCount != null ? Math.max(Number(session.coordinates_count || 0), Math.round(Number(body.coordinatesCount))) : Number(session.coordinates_count || 0);
+  const vehicleWarnings = body.vehicleWarnings != null ? Math.max(Number(session.vehicle_warnings || 0), Math.round(Number(body.vehicleWarnings))) : Number(session.vehicle_warnings || 0);
+  const notes = body.notes !== undefined ? String(body.notes || '') : (session.notes || '');
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    UPDATE walking_sessions SET
+      status = ?,
+      source = ?,
+      steps = ?,
+      distance_km = ?,
+      duration_sec = ?,
+      current_speed_kmh = ?,
+      avg_speed_kmh = ?,
+      calories_burned = ?,
+      met_value = ?,
+      weight_kg_used = ?,
+      paused_at = ?,
+      ended_at = ?,
+      last_updated_at = ?,
+      coordinates_count = ?,
+      vehicle_warnings = ?,
+      notes = ?
+    WHERE id = ? AND user_id = ?
+  `).run(
+    nextStatus,
+    source,
+    steps,
+    distanceKm,
+    durationSec,
+    nextStatus === 'completed' ? 0 : currentSpeedKmh,
+    avgSpeedKmh,
+    calResult.caloriesBurned,
+    calResult.metValue,
+    calResult.weightKgUsed,
+    pausedAt,
+    endedAt,
+    now,
+    coordsCount,
+    vehicleWarnings,
+    notes,
+    session.id,
+    session.user_id
+  );
+
+  return db.prepare('SELECT * FROM walking_sessions WHERE id = ?').get(session.id);
+}
+
+function syncDailyActivityFromWalkingSessions(db, userId, activityDate, weightKg = 70, stepGoalOverride = null, sourceHint = null, notesHint = null) {
+  const existing = db.prepare('SELECT * FROM daily_activity WHERE user_id = ? AND activity_date = ?').get(userId, activityDate);
+  const latestGoalRow = db.prepare('SELECT daily_step_goal FROM daily_activity WHERE user_id = ? ORDER BY activity_date DESC LIMIT 1').get(userId);
+  const dailyStepGoal = stepGoalOverride ?? existing?.daily_step_goal ?? latestGoalRow?.daily_step_goal ?? 8000;
+
+  const sessionAgg = db.prepare(`
+    SELECT
+      COALESCE(SUM(steps), 0) AS s_steps,
+      COALESCE(SUM(distance_km), 0) AS s_dist,
+      COALESCE(SUM(duration_sec), 0) AS s_dur_sec,
+      COALESCE(SUM(calories_burned), 0) AS s_cals
+    FROM walking_sessions
+    WHERE user_id = ? AND activity_date = ?
+  `).get(userId, activityDate);
+
+  const manualSteps = Number(existing?.manual_steps || 0);
+  const manualDist = Number(existing?.manual_distance_km || 0);
+  const manualDurMin = Number(existing?.manual_duration_min || 0);
+
+  const manualCal = manualSteps > 0 || manualDist > 0 || manualDurMin > 0
+    ? calculateWalkingCalories({ weightKg, steps: manualSteps, distanceKm: manualDist, durationMinutes: manualDurMin }).caloriesBurned
+    : 0;
+
+  const totalSteps = manualSteps + Number(sessionAgg?.s_steps || 0);
+  const totalDistanceKm = Math.round((manualDist + Number(sessionAgg?.s_dist || 0)) * 100) / 100;
+  const totalDurationMin = Math.round(manualDurMin + Number(sessionAgg?.s_dur_sec || 0) / 60);
+  const avgSpeedKmh = totalDistanceKm > 0 && totalDurationMin > 0
+    ? Math.round((totalDistanceKm / (totalDurationMin / 60)) * 100) / 100
+    : 0;
+  const paceMinPerKm = totalDistanceKm > 0 && totalDurationMin > 0
+    ? Math.round((totalDurationMin / totalDistanceKm) * 10) / 10
+    : null;
+  const totalCalories = Math.round((manualCal + Number(sessionAgg?.s_cals || 0)) * 10) / 10;
+
+  const hasSessions = Number(sessionAgg?.s_steps || 0) > 0 || Number(sessionAgg?.s_dist || 0) > 0 || Number(sessionAgg?.s_dur_sec || 0) > 0;
+  const source = sourceHint || (hasSessions ? 'gps_sensor' : (existing?.source || 'manual'));
+  const notes = notesHint !== null ? notesHint : (existing?.notes || '');
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    INSERT INTO daily_activity (
+      id, user_id, activity_date, steps, distance_km, duration_min, pace_min_per_km,
+      calories_est, source, daily_step_goal, notes, updated_at,
+      avg_speed_kmh, manual_steps, manual_distance_km, manual_duration_min
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, activity_date) DO UPDATE SET
+      steps = excluded.steps,
+      distance_km = excluded.distance_km,
+      duration_min = excluded.duration_min,
+      pace_min_per_km = excluded.pace_min_per_km,
+      calories_est = excluded.calories_est,
+      source = excluded.source,
+      daily_step_goal = excluded.daily_step_goal,
+      notes = excluded.notes,
+      avg_speed_kmh = excluded.avg_speed_kmh,
+      updated_at = excluded.updated_at
+  `).run(
+    existing?.id || crypto.randomUUID(),
+    userId,
+    activityDate,
+    totalSteps,
+    totalDistanceKm,
+    totalDurationMin,
+    paceMinPerKm,
+    totalCalories,
+    source,
+    dailyStepGoal,
+    notes,
+    now,
+    avgSpeedKmh,
+    manualSteps,
+    manualDist,
+    manualDurMin
+  );
+
+  return db.prepare('SELECT * FROM daily_activity WHERE user_id = ? AND activity_date = ?').get(userId, activityDate);
 }
 
 function formatFoodRow(r) {
@@ -1295,8 +2075,11 @@ function formatFoodRow(r) {
     proteinG: r.protein_g,
     carbsG: r.carbs_g,
     fatG: r.fat_g,
+    fibreG: r.fibre_g ?? 0,
     budgetTier: r.budget_tier,
     allergens: JSON.parse(r.allergens_json || '[]'),
+    regionTags: JSON.parse(r.region_tags_json || '[]'),
+    isProcessed: Boolean(r.is_processed),
     isEstimated: Boolean(r.is_estimated)
   };
 }
@@ -1314,9 +2097,97 @@ function formatNutritionRow(r) {
     proteinG: r.protein_g,
     carbsG: r.carbs_g,
     fatG: r.fat_g,
+    fibreG: r.fibre_g ?? 0,
+    sourceType: r.source_type || 'manual',
+    detectedIngredients: JSON.parse(r.detected_ingredients_json || '[]'),
+    isProcessed: Boolean(r.is_processed),
+    confidence: r.confidence ?? null,
+    comparisonNote: r.comparison_note || '',
     isEstimated: Boolean(r.is_estimated),
     createdAt: r.created_at
   };
+}
+
+function getFormattedDietProfile(db, userId) {
+  const row = db.prepare('SELECT * FROM diet_profiles WHERE user_id = ?').get(userId);
+  if (!row) {
+    return {
+      userId,
+      country: 'India',
+      state: '',
+      city: '',
+      area: '',
+      livingSituation: 'home',
+      dietMode: 'regional',
+      cookingSetup: 'Full kitchen',
+      cuisinePreferences: [],
+      dislikedFoods: [],
+      weeklyEmailConsent: false,
+      emailFrequency: 'weekly',
+      onboardingCompleted: false
+    };
+  }
+  return {
+    userId: row.user_id,
+    country: row.country || 'India',
+    state: row.state || '',
+    city: row.city || '',
+    area: row.area || '',
+    livingSituation: row.living_situation || 'home',
+    dietMode: row.diet_mode || 'regional',
+    cookingSetup: row.cooking_setup || 'Full kitchen',
+    cuisinePreferences: JSON.parse(row.cuisine_preferences_json || '[]'),
+    dislikedFoods: JSON.parse(row.disliked_foods_json || '[]'),
+    weeklyEmailConsent: Boolean(row.weekly_email_consent),
+    emailFrequency: row.email_frequency || 'weekly',
+    onboardingCompleted: Boolean(row.state || row.city),
+    updatedAt: row.updated_at
+  };
+}
+
+function formatPgMenuRow(r) {
+  return {
+    id: r.id,
+    title: r.title,
+    sourceType: r.source_type,
+    rawText: r.raw_text || '',
+    parsedMenu: JSON.parse(r.parsed_menu_json || '[]'),
+    analysis: JSON.parse(r.analysis_json || '{}'),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+function buildUserDietContext(db, authUser, date) {
+  const profile = getFormattedProfile(db, authUser.id, authUser.name);
+  const dietProfile = getFormattedDietProfile(db, authUser.id);
+  const weights = getWeightHistoryRows(db, authUser.id);
+  const metrics = calculateFitnessMetrics(profile, weights);
+
+  const todaySessions = db.prepare('SELECT * FROM workout_sessions WHERE user_id = ? AND started_at LIKE ?')
+    .all(authUser.id, `${date}%`);
+  const dEnd = new Date(`${date}T12:00:00Z`);
+  dEnd.setUTCDate(dEnd.getUTCDate() - 6);
+  const start7 = dEnd.toISOString().split('T')[0];
+  const recent7Sessions = db.prepare('SELECT * FROM workout_sessions WHERE user_id = ? AND started_at >= ?')
+    .all(authUser.id, `${start7}T00:00:00`);
+  const actRow = db.prepare('SELECT * FROM daily_activity WHERE user_id = ? AND activity_date = ?')
+    .get(authUser.id, date);
+  const todayActivity = actRow ? formatActivityRow(actRow) : null;
+  const pgRow = db.prepare('SELECT * FROM pg_menus WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1').get(authUser.id);
+  const pgMenu = pgRow ? formatPgMenuRow(pgRow) : null;
+  const todayNutrition = db.prepare('SELECT * FROM nutrition_logs WHERE user_id = ? AND log_date = ? ORDER BY created_at DESC')
+    .all(authUser.id, date).map(formatNutritionRow);
+
+  const adjustedTargets = computeActivityAwareNutritionTargets({
+    profile,
+    metrics,
+    todaySessions,
+    todayActivity,
+    recent7Sessions
+  });
+
+  return { profile, dietProfile, metrics, adjustedTargets, pgMenu, todayNutrition };
 }
 
 function formatPlanRow(r) {
@@ -1347,6 +2218,9 @@ function formatSessionRow(s, logs = []) {
     startedAt: s.started_at,
     completedAt: s.completed_at,
     durationSec: s.duration_sec,
+    activeDurationSec: Number(s.active_duration_sec || s.duration_sec || 0),
+    estimatedCalories: Number(s.estimated_calories || 0),
+    avgMet: s.avg_met ?? null,
     totalVolumeKg: s.total_volume_kg,
     totalReps: s.total_reps,
     avgFormScore: s.avg_form_score,

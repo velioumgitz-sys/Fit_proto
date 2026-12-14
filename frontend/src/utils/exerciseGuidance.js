@@ -1,4 +1,4 @@
-import { EXERCISES as LOCAL_CAMERA_EXERCISES } from '../data/exercises';
+import { EXERCISES as LOCAL_CAMERA_EXERCISES } from '../data/exercises.js';
 
 const NATIVE_TRACKING_IDS = new Set([
   'basic-squats',

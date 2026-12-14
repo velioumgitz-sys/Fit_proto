@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
   Target, Scale, Flame, Footprints, Dumbbell, ArrowRight,
-  Calendar, Sparkles, BookOpen, CheckCircle2, AlertCircle, X, Video
+  Calendar, Sparkles, BookOpen, CheckCircle2, AlertCircle, X, Video,
+  Play, Pause, Clock, Gauge, MapPin
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
@@ -156,6 +157,7 @@ export default function Dashboard({ onNavigate, onStartPlannedDay, onLaunchCamer
   const [activities, setActivities] = useState([]);
   const [nutritionToday, setNutritionToday] = useState({ logs: [], water: { mlTotal: 0, targetMl: 2500 } });
   const [analytics, setAnalytics] = useState(null);
+  const [walkingTodayData, setWalkingTodayData] = useState(null);
 
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -165,13 +167,14 @@ export default function Dashboard({ onNavigate, onStartPlannedDay, onLaunchCamer
       setLoading(true);
       setError('');
       try {
-        const [planRes, sessRes, weightRes, actRes, nutRes, anaRes] = await Promise.all([
+        const [planRes, sessRes, weightRes, actRes, nutRes, anaRes, walkRes] = await Promise.all([
           api.getActivePlan(),
           api.getSessions(),
           api.getWeights(),
           api.getActivities(),
           api.getNutritionLogs(todayStr),
-          api.getAnalytics()
+          api.getAnalytics(),
+          api.getWalkingToday(todayStr).catch(() => null)
         ]);
         if (!mounted) return;
         setActivePlan(planRes.plan);
@@ -180,6 +183,7 @@ export default function Dashboard({ onNavigate, onStartPlannedDay, onLaunchCamer
         setActivities(actRes.activities || []);
         setNutritionToday(nutRes);
         setAnalytics(anaRes.analytics);
+        setWalkingTodayData(walkRes);
       } catch (err) {
         if (mounted) setError(err.message || 'Failed to load dashboard data.');
       } finally {
@@ -586,6 +590,112 @@ export default function Dashboard({ onNavigate, onStartPlannedDay, onLaunchCamer
               />
             </div>
           </div>
+
+          {/* Walking Tracker & Calorie Burn Monitoring Section */}
+          {(() => {
+            const walkAct = walkingTodayData?.todayActivity || todayActivity;
+            const walkSteps = Number(walkAct?.steps || 0);
+            const walkGoal = Number(walkAct?.dailyStepGoal || 8000);
+            const walkPct = Math.min(100, Math.round((walkSteps / Math.max(1, walkGoal)) * 100));
+            const walkDistKm = Number(walkAct?.distanceKm || 0);
+            const walkDurMin = Number(walkAct?.durationMin || 0);
+            const walkAvgSpeed = Number(walkAct?.avgSpeedKmh || (walkDistKm > 0 && walkDurMin > 0 ? (walkDistKm / (walkDurMin / 60)) : 0));
+            const walkCalories = Number(walkAct?.caloriesEst || 0);
+            const activeWalkSession = walkingTodayData?.activeSession || null;
+
+            return (
+              <div className="calm-card p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Footprints className="w-5 h-5 text-[#D97706]" />
+                      <h2 className="text-lg font-black text-[#172554]">Walking Tracker &amp; Calorie Burn Monitoring</h2>
+                      {activeWalkSession && (
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                          activeWalkSession.status === 'active'
+                            ? 'bg-[#DCFCE7] text-[#16A34A]'
+                            : 'bg-[#FEF3C7] text-[#D97706]'
+                        }`}>
+                          {activeWalkSession.status === 'active' ? 'Live Walk Active' : 'Walk Paused'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#64748B] mt-0.5">
+                      Estimated active walking calories are tracked separately from your total daily calorie target ({calTarget} kcal/day).
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('walking')}
+                    className="px-5 py-2.5 rounded-full btn-shimmer text-white text-xs font-extrabold inline-flex items-center gap-2 self-start sm:self-auto cursor-pointer"
+                  >
+                    {activeWalkSession?.status === 'active' ? (
+                      <Pause className="w-3.5 h-3.5" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 fill-white" />
+                    )}
+                    <span>{activeWalkSession ? 'Resume / Manage Walking Session' : 'Start Walking Session'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#DCE3F0]">
+                    <span className="text-[10px] font-bold uppercase text-[#64748B] block">Steps Today</span>
+                    <span className="text-xl font-black text-[#172554] mt-0.5 block">{walkSteps.toLocaleString()}</span>
+                    <span className="text-[11px] text-[#475569]">{walkPct}% of {walkGoal.toLocaleString()}</span>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA]">
+                    <span className="text-[10px] font-bold uppercase text-[#D97706] flex items-center gap-1">
+                      <Flame className="w-3 h-3" /> Active Burn
+                    </span>
+                    <span className="text-xl font-black text-[#172554] mt-0.5 block">{Math.round(walkCalories)} kcal</span>
+                    <span className="text-[11px] text-[#475569]">Est. MET walking</span>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[#F0F9FF] border border-[#BAE6FD]">
+                    <span className="text-[10px] font-bold uppercase text-[#0284C7] flex items-center gap-1">
+                      <MapPin className="w-3 h-3" /> Distance
+                    </span>
+                    <span className="text-xl font-black text-[#172554] mt-0.5 block">{walkDistKm.toFixed(2)} km</span>
+                    <span className="text-[11px] text-[#475569]">GPS / step track</span>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#DCE3F0]">
+                    <span className="text-[10px] font-bold uppercase text-[#64748B] flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> Duration
+                    </span>
+                    <span className="text-xl font-black text-[#172554] mt-0.5 block">{walkDurMin} min</span>
+                    <span className="text-[11px] text-[#475569]">Today&apos;s walk time</span>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#DCE3F0] col-span-2 sm:col-span-1">
+                    <span className="text-[10px] font-bold uppercase text-[#64748B] flex items-center gap-1">
+                      <Gauge className="w-3 h-3" /> Avg Speed
+                    </span>
+                    <span className="text-xl font-black text-[#172554] mt-0.5 block">{Number(walkAvgSpeed || 0).toFixed(1)} km/h</span>
+                    <span className="text-[11px] text-[#475569]">Pace {walkAct?.paceMinPerKm ? `${walkAct.paceMinPerKm} min/km` : '--'}</span>
+                  </div>
+                </div>
+
+                {/* Daily Step Goal Progress Bar */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#475569]">Daily Step Goal Progress</span>
+                    <span className="font-extrabold text-[#16A34A]">{walkSteps.toLocaleString()} / {walkGoal.toLocaleString()} steps ({walkPct}%)</span>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-[#F4F6FB] border border-[#DCE3F0] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#0EA5E9] via-[#14B8A6] to-[#F59E0B] transition-all duration-500"
+                      style={{ width: `${walkPct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </>
       )}
     </div>
